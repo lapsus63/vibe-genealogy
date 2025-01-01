@@ -1,0 +1,5 @@
+server:
+  servlet:
+    context-path: /vibe-genealogy
+
+# Other settings inherited from application.yml

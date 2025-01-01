@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>silent check</title>
+  </head>
+  <body>
+    <script>
+      // This page is used by Keycloak for silent SSO checks. It should be served
+      // from the same origin as the app and must not contain CSPs blocking framing.
+      try {
+        var payload = location.hash || '';
+        window.parent.postMessage(payload, window.location.origin);
+      } catch (e) {
+        // ignore
+      }
+    </script>
+    Silent SSO check
+  </body>
+</html>

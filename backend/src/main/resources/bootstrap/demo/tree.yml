@@ -1,0 +1,202 @@
+# Arbre démo Dupont — éditable à la main
+persons:
+  - id: jean-dupont-1920
+    firstName: Jean
+    lastName: Dupont
+    sex: M
+    events:
+      - type: BIRTH
+        date: "1920"
+      - type: DEATH
+        date: "1995"
+
+  - id: marie-martin-1922
+    firstName: Marie
+    lastName: Martin
+    sex: F
+    events:
+      - type: BIRTH
+        date: "1922"
+      - type: DEATH
+        date: "2001"
+
+  - id: pierre-dupont-1945
+    firstName: Pierre
+    lastName: Dupont
+    sex: M
+    events:
+      - type: BIRTH
+        date: "1945"
+      - type: DEATH
+        date: "2020"
+
+  - id: sylvie-bernard-1948
+    firstName: Sylvie
+    lastName: Bernard
+    sex: F
+    events:
+      - type: BIRTH
+        date: "1948"
+
+  - id: luc-dupont-1972
+    firstName: Luc
+    lastName: Dupont
+    sex: M
+    occupation: Développeur
+    biography: Passionné de généalogie, à l'origine de ce projet familial.
+    events:
+      - type: BIRTH
+        date: "1972"
+
+  - id: emma-petit-1974
+    firstName: Emma
+    lastName: Petit
+    sex: F
+    events:
+      - type: BIRTH
+        date: "1974"
+
+  - id: lea-dupont-2001
+    firstName: Léa
+    lastName: Dupont
+    sex: F
+    events:
+      - type: BIRTH
+        date: "2001"
+
+  - id: hugo-dupont-2004
+    firstName: Hugo
+    lastName: Dupont
+    sex: M
+    events:
+      - type: BIRTH
+        date: "2004"
+
+  - id: antoine-martin-1895
+    firstName: Antoine
+    lastName: Martin
+    sex: M
+    events:
+      - type: BIRTH
+        date: "1895"
+      - type: DEATH
+        date: "1970"
+
+  - id: louise-roux-1898
+    firstName: Louise
+    lastName: Roux
+    sex: F
+    events:
+      - type: BIRTH
+        date: "1898"
+      - type: DEATH
+        date: "1978"
+
+  - id: claire-dupont-1947
+    firstName: Claire
+    lastName: Dupont
+    sex: F
+    events:
+      - type: BIRTH
+        date: "1947"
+
+  - id: marc-lefevre-1944
+    firstName: Marc
+    lastName: Lefèvre
+    sex: M
+    events:
+      - type: BIRTH
+        date: "1944"
+
+  - id: sophie-dupont-1975
+    firstName: Sophie
+    lastName: Dupont
+    sex: F
+    events:
+      - type: BIRTH
+        date: "1975"
+
+  - id: david-moreau-1973
+    firstName: David
+    lastName: Moreau
+    sex: M
+    events:
+      - type: BIRTH
+        date: "1973"
+
+  - id: nicolas-lefevre-1970
+    firstName: Nicolas
+    lastName: Lefèvre
+    sex: M
+    events:
+      - type: BIRTH
+        date: "1970"
+
+  - id: julie-garnier-1972
+    firstName: Julie
+    lastName: Garnier
+    sex: F
+    events:
+      - type: BIRTH
+        date: "1972"
+
+  - id: chloe-moreau-2003
+    firstName: Chloé
+    lastName: Moreau
+    sex: F
+    events:
+      - type: BIRTH
+        date: "2003"
+
+  - id: tom-moreau-2006
+    firstName: Tom
+    lastName: Moreau
+    sex: M
+    events:
+      - type: BIRTH
+        date: "2006"
+
+  - id: manon-lefevre-2000
+    firstName: Manon
+    lastName: Lefèvre
+    sex: F
+    events:
+      - type: BIRTH
+        date: "2000"
+
+  - id: paul-lefevre-2002
+    firstName: Paul
+    lastName: Lefèvre
+    sex: M
+    events:
+      - type: BIRTH
+        date: "2002"
+
+unions:
+  - id: jean-marie
+    spouses: [jean-dupont-1920, marie-martin-1922]
+    children: [pierre-dupont-1945, claire-dupont-1947]
+
+  - id: pierre-sylvie
+    spouses: [pierre-dupont-1945, sylvie-bernard-1948]
+    children: [luc-dupont-1972, sophie-dupont-1975]
+
+  - id: luc-emma
+    spouses: [luc-dupont-1972, emma-petit-1974]
+    children: [lea-dupont-2001, hugo-dupont-2004]
+
+  - id: antoine-louise
+    spouses: [antoine-martin-1895, louise-roux-1898]
+    children: [marie-martin-1922]
+
+  - id: marc-claire
+    spouses: [marc-lefevre-1944, claire-dupont-1947]
+    children: [nicolas-lefevre-1970]
+
+  - id: david-sophie
+    spouses: [david-moreau-1973, sophie-dupont-1975]
+    children: [chloe-moreau-2003, tom-moreau-2006]
+
+  - id: nicolas-julie
+    spouses: [nicolas-lefevre-1970, julie-garnier-1972]
+    children: [manon-lefevre-2000, paul-lefevre-2002]

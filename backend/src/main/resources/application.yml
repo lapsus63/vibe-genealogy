@@ -1,0 +1,40 @@
+server:
+  port: 8080
+  servlet:
+    context-path: ${SERVER_SERVLET_CONTEXT_PATH:/}
+
+app:
+  data-dir: ./data
+  persistence:
+    snapshot-interval-seconds: 30
+  cors:
+    allowed-origins: http://localhost:5173,http://localhost:3000,http://localhost:8080
+
+spring:
+  security:
+    oauth2:
+      resource-server:
+        jwt:
+          # Point to Keycloak JWKS - realm will be configured via env vars
+          jwk-set-uri: "${VIBE_GENEALOGY_JWK_URI:}"
+          issuer-uri: "${VIBE_GENEALOGY_ISSUER_URI:}"
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 50MB
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.family.tree: INFO
+
+# Keycloak convenience properties (for documentation)
+keycloak:
+  resource: vibe-genealogy-back
+  realm: "${VIBE_GENEALOGY_AUTH_REALM:}"
+  auth-server-url: "${VIBE_GENEALOGY_AUTH_URL:}"

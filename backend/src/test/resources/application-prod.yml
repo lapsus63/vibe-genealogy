@@ -1,0 +1,14 @@
+server:
+  servlet:
+    context-path: /vibe-genealogy
+
+spring:
+  security:
+    oauth2:
+      resource-server:
+        jwt:
+          # Mock JWK URI for tests with prod profile
+          jwk-set-uri: "http://localhost:8083/realms/test/protocol/openid-connect/certs"
+          issuer-uri: "http://localhost:8083/realms/test"
+
+# Other settings inherited from application.yml

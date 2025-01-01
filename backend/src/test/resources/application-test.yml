@@ -1,0 +1,24 @@
+server:
+  port: 0  # Random port for tests
+
+app:
+  data-dir: ./target/test-data
+  persistence:
+    snapshot-interval-seconds: 9999  # Disable snapshots during tests
+  cors:
+    allowed-origins: http://localhost:5173
+
+spring:
+  security:
+    oauth2:
+      resource-server:
+        jwt:
+          # Mock JWK URI for tests - Spring Security will fail gracefully if not provided
+          # For tests with authentication, use @WithMockUser or mock JWT
+          jwk-set-uri: "http://localhost:8083/realms/test/protocol/openid-connect/certs"
+          issuer-uri: "http://localhost:8083/realms/test"
+
+logging:
+  level:
+    com.family.tree: DEBUG
+    org.springframework.security: DEBUG
