@@ -1,4 +1,4 @@
-import type { PersonDetail, PersonSummary, TreeEdge, TreeGraph } from "./types";
+import type { PersonDetail, PersonSummary, Source, TreeEdge, TreeGraph } from "./types";
 
 // Small sample family used when the backend is unreachable.
 // Deterministic IDs so URLs remain stable across reloads.
@@ -88,13 +88,11 @@ export const mockGraph: TreeGraph = {
 function neighbors(id: string): { parents: string[]; children: string[]; spouses: string[] } {
   const parents = edges.filter((e) => e.type === "PARENT_CHILD" && e.target === id).map((e) => e.source);
   const children = edges.filter((e) => e.type === "PARENT_CHILD" && e.source === id).map((e) => e.target);
-  const spouses = edges
-    .filter((e) => e.type === "SPOUSE" && (e.source === id || e.target === id))
-    .map((e) => (e.source === id ? e.target : e.source));
+  const spouses = edges.filter((e) => e.type === "SPOUSE" && (e.source === id || e.target === id)).map((e) => (e.source === id ? e.target : e.source));
   return { parents, children, spouses };
 }
 
-const SOURCES = [
+const SOURCES: Source[] = [
   { id: "src1", title: "Registre d'état civil de Lyon", author: "Mairie de Lyon", repository: "Archives départementales du Rhône", url: "https://archives.rhone.fr" },
   { id: "src2", title: "Recensement de 1946", author: "INSEE", repository: "Archives nationales" },
   { id: "src3", title: "Lettres de famille (1940-1945)", author: "Fonds privé Dupont", repository: "Collection personnelle" },
@@ -115,9 +113,7 @@ const CITATIONS_BY_PERSON: Record<string, { citations: import("./types").Citatio
     ],
   },
   I5: {
-    citations: [
-      { id: "c5", sourceId: "src4", note: "Sa mère raconte sa naissance à Villeurbanne", scanUrl: "https://picsum.photos/seed/scan-i5-audio/800/600" },
-    ],
+    citations: [{ id: "c5", sourceId: "src4", note: "Sa mère raconte sa naissance à Villeurbanne", scanUrl: "https://picsum.photos/seed/scan-i5-audio/800/600" }],
   },
 };
 
@@ -131,20 +127,18 @@ const MEDIA_BY_PERSON: Record<string, import("./types").MediaAsset[]> = {
     { id: "m4", url: "https://picsum.photos/seed/i3/600/600", kind: "photo", date: "1960-05-10", caption: "Communion" },
     { id: "m5", url: "https://www.w3schools.com/html/mov_bbb.mp4", kind: "video", date: "1995-12-24", caption: "Noël en famille" },
   ],
-  I5: [
-    { id: "m6", url: "https://picsum.photos/seed/i5/600/600", kind: "photo", date: "1985-09-01", caption: "Rentrée des classes" },
-  ],
+  I5: [{ id: "m6", url: "https://picsum.photos/seed/i5/600/600", kind: "photo", date: "1985-09-01", caption: "Rentrée des classes" }],
 };
 
 const MIGRATIONS_BY_PERSON: Record<string, import("./types").PersonEvent[]> = {
   I1: [
-    { id: "mig-i1-a", type: "CUSTOM", date: "1920-03-15", place: "Lyon, France", geo: { lat: 45.7640, lng: 4.8357 }, description: "Naissance" },
+    { id: "mig-i1-a", type: "CUSTOM", date: "1920-03-15", place: "Lyon, France", geo: { lat: 45.764, lng: 4.8357 }, description: "Naissance" },
     { id: "mig-i1-b", type: "CUSTOM", date: "1940-06-01", place: "Marseille, France", geo: { lat: 43.2965, lng: 5.3698 }, description: "Mobilisation" },
     { id: "mig-i1-c", type: "CUSTOM", date: "1948-04-10", place: "Paris, France", geo: { lat: 48.8566, lng: 2.3522 }, description: "Installation professionnelle" },
-    { id: "mig-i1-d", type: "CUSTOM", date: "1995-11-22", place: "Nice, France", geo: { lat: 43.7102, lng: 7.2620 }, description: "Décès" },
+    { id: "mig-i1-d", type: "CUSTOM", date: "1995-11-22", place: "Nice, France", geo: { lat: 43.7102, lng: 7.262 }, description: "Décès" },
   ],
   I3: [
-    { id: "mig-i3-a", type: "CUSTOM", date: "1945-07-02", place: "Lyon, France", geo: { lat: 45.7640, lng: 4.8357 } },
+    { id: "mig-i3-a", type: "CUSTOM", date: "1945-07-02", place: "Lyon, France", geo: { lat: 45.764, lng: 4.8357 } },
     { id: "mig-i3-b", type: "CUSTOM", date: "1968-05-01", place: "Grenoble, France", geo: { lat: 45.1885, lng: 5.7245 }, description: "Études" },
     { id: "mig-i3-c", type: "CUSTOM", date: "1975-09-15", place: "Villeurbanne, France", geo: { lat: 45.7712, lng: 4.8902 } },
   ],
@@ -167,7 +161,7 @@ export function mockPerson(id: string): PersonDetail | null {
   const { parents, children, spouses } = neighbors(id);
   const migrations = MIGRATIONS_BY_PERSON[id] ?? [];
   const citations = CITATIONS_BY_PERSON[id]?.citations ?? [];
-  const sources = SOURCES.filter((s) => citations.some((c) => c.sourceId === s.id));
+  const sources = [...SOURCES];
   const media = MEDIA_BY_PERSON[id] ?? [];
   const birthEvt = migrations.find((e) => e.description === "Naissance") ?? migrations[0];
   const deathEvt = migrations.find((e) => e.description === "Décès");
@@ -193,12 +187,7 @@ export function mockPerson(id: string): PersonDetail | null {
   };
 }
 
-export function mockExpand(
-  rootId: string,
-  asc: number,
-  desc: number,
-  mode: "PEDIGREE" | "DESCENDANTS" | "MIXED" = "MIXED",
-): TreeGraph {
+export function mockExpand(rootId: string, asc: number, desc: number, mode: "PEDIGREE" | "DESCENDANTS" | "MIXED" = "MIXED"): TreeGraph {
   const effAsc = mode === "DESCENDANTS" ? 0 : asc;
   const effDesc = mode === "PEDIGREE" ? 0 : desc;
   const keep = new Set<string>([rootId]);
@@ -325,13 +314,7 @@ export function updateMockPerson(id: string, input: UpdatePersonInput): PersonDe
 
 export function uploadMockMedia(id: string, file: File): Promise<import("./types").MediaAsset> {
   const objUrl = URL.createObjectURL(file);
-  const kind = file.type.startsWith("image/")
-    ? "photo"
-    : file.type.startsWith("audio/")
-      ? "audio"
-      : file.type.startsWith("video/")
-        ? "video"
-        : "document";
+  const kind = file.type.startsWith("image/") ? "photo" : file.type.startsWith("audio/") ? "audio" : file.type.startsWith("video/") ? "video" : "document";
 
   const newMedia: import("./types").MediaAsset = {
     id: `m-mock-${Date.now()}`,
@@ -352,11 +335,39 @@ export function uploadMockMedia(id: string, file: File): Promise<import("./types
   return Promise.resolve(newMedia);
 }
 
-export function createMockPerson(firstName: string, lastName: string, sex: "M" | "F" | "U"): PersonSummary {
-  const newId = `I${people.length + 100}`;
+let nextMockPersonId = 100;
+
+export function createMockPerson(firstName: string, lastName: string, sex: "M" | "F" | "U"): PersonDetail {
+  let newId = `I${nextMockPersonId++}`;
+  while (people.some((person) => person.id === newId)) newId = `I${nextMockPersonId++}`;
   const p: PersonSummary = { id: newId, firstName, lastName, sex };
   people.push(p);
-  return p;
+  if (!mockGraph.rootId) mockGraph.rootId = newId;
+  return mockPerson(newId)!;
+}
+
+export function deleteMockPerson(id: string): Promise<void> {
+  return deleteMockPersons([id]);
+}
+
+export function deleteMockPersons(ids: string[]): Promise<void> {
+  const uniqueIds = [...new Set(ids)];
+  const missingId = uniqueIds.find((id) => !people.some((person) => person.id === id));
+  if (missingId) return Promise.reject(new Error(`Personne introuvable : ${missingId}`));
+
+  for (const id of uniqueIds) {
+    const index = people.findIndex((person) => person.id === id);
+    people.splice(index, 1);
+    for (let edgeIndex = edges.length - 1; edgeIndex >= 0; edgeIndex--) {
+      if (edges[edgeIndex].source === id || edges[edgeIndex].target === id) edges.splice(edgeIndex, 1);
+    }
+    delete MEDIA_BY_PERSON[id];
+    delete MIGRATIONS_BY_PERSON[id];
+    delete BIOS[id];
+    delete CITATIONS_BY_PERSON[id];
+  }
+  if (uniqueIds.includes(mockGraph.rootId)) mockGraph.rootId = people[0]?.id ?? "";
+  return Promise.resolve();
 }
 
 export function addMockRelation(type: "parent" | "spouse" | "child", personId: string, targetId: string) {
@@ -382,3 +393,64 @@ export function removeMockRelation(type: "parent" | "spouse" | "child", personId
   }
 }
 
+export function deleteMockMedia(personId: string, mediaId: string): Promise<void> {
+  const list = MEDIA_BY_PERSON[personId];
+  if (list) {
+    const idx = list.findIndex((m) => m.id === mediaId);
+    if (idx >= 0) list.splice(idx, 1);
+    const p = people.find((x) => x.id === personId);
+    if (p) {
+      const nextPhoto = list.find((m) => m.kind === "photo");
+      p.photoUrl = nextPhoto?.url;
+    }
+  }
+  return Promise.resolve();
+}
+
+export function createMockSource(payload: Omit<import("./types").Source, "id">): Promise<import("./types").Source> {
+  const src: import("./types").Source = { id: `src-mock-${Date.now()}`, ...payload };
+  SOURCES.push(src);
+  return Promise.resolve(src);
+}
+
+export function updateMockSource(sourceId: string, payload: Omit<import("./types").Source, "id">): Promise<import("./types").Source> {
+  const idx = SOURCES.findIndex((s) => s.id === sourceId);
+  if (idx < 0) return Promise.reject(new Error("Source introuvable"));
+  const updated: import("./types").Source = { id: sourceId, ...payload };
+  SOURCES[idx] = updated;
+  return Promise.resolve(updated);
+}
+
+export function deleteMockSource(sourceId: string): Promise<void> {
+  const idx = SOURCES.findIndex((s) => s.id === sourceId);
+  if (idx >= 0) SOURCES.splice(idx, 1);
+  for (const entry of Object.values(CITATIONS_BY_PERSON)) {
+    entry.citations = entry.citations.filter((c) => c.sourceId !== sourceId);
+  }
+  return Promise.resolve();
+}
+
+export function addMockCitation(personId: string, payload: Omit<import("./types").Citation, "id">): Promise<import("./types").Citation> {
+  if (!CITATIONS_BY_PERSON[personId]) CITATIONS_BY_PERSON[personId] = { citations: [] };
+  const cit: import("./types").Citation = { id: `cit-mock-${Date.now()}`, ...payload };
+  CITATIONS_BY_PERSON[personId].citations.push(cit);
+  return Promise.resolve(cit);
+}
+
+export function updateMockCitation(personId: string, citationId: string, payload: Omit<import("./types").Citation, "id">): Promise<import("./types").Citation> {
+  const entry = CITATIONS_BY_PERSON[personId];
+  if (!entry) return Promise.reject(new Error("Citation introuvable"));
+  const idx = entry.citations.findIndex((c) => c.id === citationId);
+  if (idx < 0) return Promise.reject(new Error("Citation introuvable"));
+  const updated: import("./types").Citation = { id: citationId, ...payload };
+  entry.citations[idx] = updated;
+  return Promise.resolve(updated);
+}
+
+export function deleteMockCitation(personId: string, citationId: string): Promise<void> {
+  const entry = CITATIONS_BY_PERSON[personId];
+  if (entry) {
+    entry.citations = entry.citations.filter((c) => c.id !== citationId);
+  }
+  return Promise.resolve();
+}

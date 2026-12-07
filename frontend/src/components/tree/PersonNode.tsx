@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps } from "reactflow";
 import { useNavigate } from "react-router-dom";
-import { ChevronUp, ChevronDown, Heart, Info, Sparkles, Pencil } from "lucide-react";
+import { ChevronUp, ChevronDown, Heart, Info, Sparkles } from "lucide-react";
 import type { PersonSummary } from "@/lib/genealogy/types";
 import { cn } from "@/lib/utils";
 
@@ -17,12 +17,7 @@ function PersonNodeInner({ data, selected }: NodeProps<Data>) {
   const { person, isRoot, hasHiddenParents, hasHiddenChildren, hasHiddenSpouses } = data;
   const navigate = useNavigate();
   const initials = `${person.firstName[0] ?? ""}${person.lastName[0] ?? ""}`.toUpperCase();
-  const sexRing =
-    person.sex === "M"
-      ? "ring-blue-400/70"
-      : person.sex === "F"
-        ? "ring-pink-400/70"
-        : "ring-muted-foreground/60";
+  const sexRing = person.sex === "M" ? "ring-blue-400/70" : person.sex === "F" ? "ring-pink-400/70" : "ring-muted-foreground/60";
 
   const hasHidden = hasHiddenParents || hasHiddenChildren || hasHiddenSpouses;
 
@@ -33,31 +28,10 @@ function PersonNodeInner({ data, selected }: NodeProps<Data>) {
         "min-w-[164px] max-w-[164px] cursor-pointer hover:shadow-md",
         isRoot && "ring-2 ring-primary shadow-lg scale-[1.03]",
         selected && !isRoot && "ring-2 ring-primary/80 shadow-md",
-        hasHidden &&
-          !isRoot &&
-          "border-dashed border-primary/60 hover:border-primary hover:bg-primary/5 hover:scale-[1.02]",
+        hasHidden && !isRoot && "border-dashed border-primary/60 hover:border-primary hover:scale-[1.02]",
       )}
-      title={
-        hasHidden
-          ? "Cliquer pour recentrer et déplier les proches masqués"
-          : "Cliquer pour recentrer l'arbre sur cette personne"
-      }
+      title={hasHidden ? "Cliquer pour recentrer et déplier les proches masqués" : "Cliquer pour recentrer l'arbre sur cette personne"}
     >
-      {/* Bouton Édition en haut à gauche */}
-      <button
-        type="button"
-        aria-label="Modifier cette personne"
-        title="Modifier cette personne"
-        className="absolute top-1 left-1 z-10 shrink-0 grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
-        onClick={(e) => {
-          e.stopPropagation();
-          window.dispatchEvent(new CustomEvent("edit-person", { detail: { id: person.id } }));
-        }}
-      >
-        <Pencil className="h-3 w-3" />
-      </button>
-
-      {/* Indicateurs de proches masqués */}
       {/* Indicateurs de proches masqués */}
       {hasHiddenParents && (
         <div
@@ -76,10 +50,7 @@ function PersonNodeInner({ data, selected }: NodeProps<Data>) {
         </div>
       )}
       {hasHiddenSpouses && (
-        <div
-          className="absolute -top-2 -right-2 grid h-5 w-5 place-items-center rounded-full bg-rose-500 text-white shadow ring-2 ring-background"
-          title="Conjoint masqué"
-        >
+        <div className="absolute -top-2 -right-2 grid h-5 w-5 place-items-center rounded-full bg-rose-500 text-white shadow ring-2 ring-background" title="Conjoint masqué">
           <Heart className="h-3 w-3 fill-current" />
         </div>
       )}
@@ -103,15 +74,8 @@ function PersonNodeInner({ data, selected }: NodeProps<Data>) {
       {/* Photo centrée */}
       <div className="flex justify-center my-1">
         <div
-          className={cn(
-            "h-14 w-14 shrink-0 rounded-full bg-muted grid place-items-center text-sm font-semibold ring-2 bg-center",
-            sexRing,
-          )}
-          style={
-            person.photoUrl
-              ? { backgroundImage: `url(${person.photoUrl})`, backgroundSize: "cover" }
-              : undefined
-          }
+          className={cn("h-14 w-14 shrink-0 rounded-full bg-muted grid place-items-center text-sm font-semibold ring-2 bg-center", sexRing)}
+          style={person.photoUrl ? { backgroundImage: `url(${person.photoUrl})`, backgroundSize: "cover" } : undefined}
         >
           {!person.photoUrl && initials}
         </div>
@@ -125,7 +89,7 @@ function PersonNodeInner({ data, selected }: NodeProps<Data>) {
       {/* Bouton fiche en haut à droite */}
       <button
         type="button"
-        aria-label="Voir la fiche"
+        aria-label="Voir les détails de cette personne"
         className="absolute top-1 right-1 shrink-0 grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
         onClick={(e) => {
           e.stopPropagation();

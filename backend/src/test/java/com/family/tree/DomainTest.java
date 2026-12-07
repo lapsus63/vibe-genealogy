@@ -89,6 +89,15 @@ class DomainTest {
         assertTrue(g.parentsOf("C").containsAll(java.util.List.of("A", "B", "X")));
     }
 
+    @Test void genealogySingleParentUnionListsParentOnlyOnce() {
+        Genealogy g = sample();
+        Union singleParentUnion = new Union("U3", "A", "A");
+        singleParentUnion.children().add("C");
+        g.addUnion(singleParentUnion);
+
+        assertEquals(java.util.List.of("A", "B"), g.parentsOf("C"));
+    }
+
     @Test void genealogyRemovePersonDissolvesUnion() {
         Genealogy g = sample();
         g.removePerson("A");

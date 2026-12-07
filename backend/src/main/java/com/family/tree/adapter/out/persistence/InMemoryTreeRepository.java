@@ -416,6 +416,11 @@ public class InMemoryTreeRepository implements TreeRepository {
         return treeDir(treeId).resolve("media");
     }
 
+    @Override
+    public Path treesRoot() {
+        return treesRoot;
+    }
+
     Path treeDir(String treeId) {
         String[] parts = splitTreeId(treeId);
         return treesRoot.resolve(safeSegment(parts[0])).resolve(safeSegment(parts[1]));

@@ -21,6 +21,7 @@ public class Person {
     private String occupation;
     private final List<PersonEvent> events;
     private final List<MediaAsset> media;
+    private final List<Citation> citations;
 
     @JsonCreator
     public Person(
@@ -31,7 +32,8 @@ public class Person {
             @JsonProperty("biography") String biography,
             @JsonProperty("occupation") String occupation,
             @JsonProperty("events") List<PersonEvent> events,
-            @JsonProperty("media") List<MediaAsset> media) {
+            @JsonProperty("media") List<MediaAsset> media,
+            @JsonProperty("citations") List<Citation> citations) {
         this.id = id;
         this.firstName = firstName;
         this.lastName = lastName;
@@ -40,6 +42,19 @@ public class Person {
         this.occupation = occupation;
         this.events = events == null ? new ArrayList<>() : new ArrayList<>(events);
         this.media = media == null ? new ArrayList<>() : new ArrayList<>(media);
+        this.citations = citations == null ? new ArrayList<>() : new ArrayList<>(citations);
+    }
+
+    public Person(
+            String id,
+            String firstName,
+            String lastName,
+            Sex sex,
+            String biography,
+            String occupation,
+            List<PersonEvent> events,
+            List<MediaAsset> media) {
+        this(id, firstName, lastName, sex, biography, occupation, events, media, null);
     }
 
     public Person(String id, String firstName, String lastName, Sex sex) {
@@ -54,6 +69,7 @@ public class Person {
     public String occupation() { return occupation; }
     public List<PersonEvent> events() { return events; }
     public List<MediaAsset> media() { return media; }
+    public List<Citation> citations() { return citations; }
 
     /** Requis pour le round-trip Jackson (WAL / deepCopy) — {@code id()} seul n'est pas sérialisé. */
     public String getId() { return id; }
@@ -79,4 +95,5 @@ public class Person {
     public String getOccupation() { return occupation; }
     public List<PersonEvent> getEvents() { return events; }
     public List<MediaAsset> getMedia() { return media; }
+    public List<Citation> getCitations() { return citations; }
 }

@@ -1,13 +1,5 @@
 import { useMemo, useCallback, useState, useRef, useEffect } from "react";
-import ReactFlow, {
-  Background,
-  Controls,
-  MiniMap,
-  ReactFlowProvider,
-  useReactFlow,
-  type NodeMouseHandler,
-  type Node,
-} from "reactflow";
+import ReactFlow, { Background, Controls, MiniMap, ReactFlowProvider, useReactFlow, type NodeMouseHandler, type Node } from "reactflow";
 import "reactflow/dist/style.css";
 import { useQuery } from "@tanstack/react-query";
 import { fetchExpand, fetchTreeRoot, getActiveTreeId, isDemoMode } from "@/lib/genealogy/api";
@@ -22,9 +14,18 @@ function isTouchDevice() {
   return window.matchMedia("(pointer: coarse)").matches;
 }
 
-function TreeCanvasInner({ onNodeClick }: { onNodeClick?: (id: string) => void }) {
-  const { rootId, ascendants, descendants, mode, layoutAlgo, recenterOnClick, resetView, setInitialRoot } =
-    useTreeStore();
+function TreeCanvasInner({
+  onNodeClick,
+  selectionMode = false,
+  selectedPersonIds = [],
+  onTogglePersonSelection,
+}: {
+  onNodeClick?: (id: string) => void;
+  selectionMode?: boolean;
+  selectedPersonIds?: string[];
+  onTogglePersonSelection?: (id: string) => void;
+}) {
+  const { rootId, ascendants, descendants, mode, layoutAlgo, recenterOnClick, resetView, setInitialRoot } = useTreeStore();
   const rf = useReactFlow();
   const touch = useMemo(isTouchDevice, []);
   const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
@@ -37,8 +38,7 @@ function TreeCanvasInner({ onNodeClick }: { onNodeClick?: (id: string) => void }
     if (full?.rootId) setInitialRoot(full.rootId);
   }, [full?.rootId, setInitialRoot]);
 
-  const queryRoot =
-    !isDemoMode() && full?.rootId && rootId === "I5" ? full.rootId : rootId;
+  const queryRoot = !isDemoMode() && full?.rootId && rootId === "I5" ? full.rootId : rootId;
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["tree", getActiveTreeId(), queryRoot, ascendants, descendants, mode],
@@ -65,20 +65,24 @@ function TreeCanvasInner({ onNodeClick }: { onNodeClick?: (id: string) => void }
     return map;
   }, [data, full]);
 
-  const laid = useMemo(
-    () => (data ? layoutGraph(data, mode, hidden, layoutAlgo) : { nodes: [], edges: [] }),
-    [data, mode, hidden, layoutAlgo],
-  );
+  const selectedIds = useMemo(() => new Set(selectedPersonIds), [selectedPersonIds]);
+
+  const laid = useMemo(() => (data ? layoutGraph(data, mode, hidden, layoutAlgo) : { nodes: [], edges: [] }), [data, mode, hidden, layoutAlgo]);
 
   // On touch devices, lock drag by default; unlock a node after long-press.
   const nodes = useMemo<Node[]>(() => {
-    if (!touch) return laid.nodes;
     return laid.nodes.map((n) => ({
       ...n,
-      draggable: unlockedIds.has(n.id),
-      className: unlockedIds.has(n.id) ? "ring-2 ring-primary rounded-xl" : n.className,
+      data: selectionMode ? { ...n.data, isRoot: false } : n.data,
+      selected: selectionMode && selectedIds.has(n.id),
+      ...(touch
+        ? {
+            draggable: unlockedIds.has(n.id),
+            className: unlockedIds.has(n.id) ? "ring-2 ring-primary rounded-xl" : n.className,
+          }
+        : {}),
     }));
-  }, [laid.nodes, touch, unlockedIds]);
+  }, [laid.nodes, touch, unlockedIds, selectionMode, selectedIds]);
 
   useEffect(() => {
     if (unlockedIds.size === 0) return;
@@ -88,7 +92,11 @@ function TreeCanvasInner({ onNodeClick }: { onNodeClick?: (id: string) => void }
 
   // Re-fit view once the expand/collapse transition has settled.
   const graphSignature = useMemo(
-    () => laid.nodes.map((n) => n.id).sort().join("|"),
+    () =>
+      laid.nodes
+        .map((n) => n.id)
+        .sort()
+        .join("|"),
     [laid.nodes],
   );
   useEffect(() => {
@@ -117,6 +125,10 @@ function TreeCanvasInner({ onNodeClick }: { onNodeClick?: (id: string) => void }
 
   const handleClick: NodeMouseHandler = useCallback(
     (_, node) => {
+      if (selectionMode) {
+        onTogglePersonSelection?.(node.id);
+        return;
+      }
       if (recenterOnClick) {
         onNodeClick?.(node.id);
         rf.setCenter(node.position.x + NODE_W / 2, node.position.y + NODE_H / 2, {
@@ -134,9 +146,8 @@ function TreeCanvasInner({ onNodeClick }: { onNodeClick?: (id: string) => void }
         onNodeClick?.(node.id);
       }
     },
-    [onNodeClick, recenterOnClick, rf],
+    [onNodeClick, onTogglePersonSelection, recenterOnClick, rf, selectionMode],
   );
-
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     const el = (e.target as HTMLElement).closest("[data-id]") as HTMLElement | null;
@@ -167,31 +178,21 @@ function TreeCanvasInner({ onNodeClick }: { onNodeClick?: (id: string) => void }
   }, [resetView]);
 
   if (error) {
-    return (
-      <div className="grid h-full place-items-center text-sm text-destructive">
-        Erreur de chargement de l'arbre.
-      </div>
-    );
+    return <div className="grid h-full place-items-center text-sm text-destructive">Erreur de chargement de l'arbre.</div>;
+  }
+
+  if (full && full.nodes.length === 0) {
+    return <div className="grid h-full place-items-center text-sm text-muted-foreground">Aucune personne dans cet arbre. Ajoutez une personne pour commencer.</div>;
   }
 
   return (
-    <div
-      className="relative h-full w-full"
-      onTouchStart={touch ? handleTouchStart : undefined}
-      onTouchEnd={touch ? cancelPress : undefined}
-      onTouchMove={touch ? cancelPress : undefined}
-    >
-      {isLoading && (
-        <div className="absolute inset-0 z-10 grid place-items-center bg-background/60 text-sm text-muted-foreground">
-          Chargement…
-        </div>
-      )}
+    <div className="relative h-full w-full" onTouchStart={touch ? handleTouchStart : undefined} onTouchEnd={touch ? cancelPress : undefined} onTouchMove={touch ? cancelPress : undefined}>
+      {isLoading && <div className="absolute inset-0 z-10 grid place-items-center bg-background/60 text-sm text-muted-foreground">Chargement…</div>}
       {touch && unlockedIds.size > 0 && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 rounded-full bg-primary text-primary-foreground text-xs px-3 py-1 shadow">
-          Nœud déverrouillé — glissez pour déplacer
-        </div>
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 rounded-full bg-primary text-primary-foreground text-xs px-3 py-1 shadow">Nœud déverrouillé — glissez pour déplacer</div>
       )}
-      <ReactFlow className={!recenterOnClick ? "no-node-transition" : undefined}
+      <ReactFlow
+        className={!recenterOnClick ? "no-node-transition" : undefined}
         nodes={nodes}
         edges={laid.edges}
         nodeTypes={nodeTypes}
@@ -223,7 +224,7 @@ function TreeCanvasInner({ onNodeClick }: { onNodeClick?: (id: string) => void }
   );
 }
 
-export function TreeCanvas(props: { onNodeClick?: (id: string) => void }) {
+export function TreeCanvas(props: { onNodeClick?: (id: string) => void; selectionMode?: boolean; selectedPersonIds?: string[]; onTogglePersonSelection?: (id: string) => void }) {
   return (
     <ReactFlowProvider>
       <TreeCanvasInner {...props} />

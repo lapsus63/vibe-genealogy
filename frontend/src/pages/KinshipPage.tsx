@@ -6,18 +6,11 @@ import { computeKinship } from "@/lib/genealogy/kinship";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Users, ArrowRight, Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export default function KinshipPage() {
+export function KinshipSection() {
   const { data: persons = [] } = useQuery({ queryKey: ["all-persons"], queryFn: fetchAllPersons });
   const { data: graph } = useQuery({ queryKey: ["tree-root"], queryFn: fetchTreeRoot });
   const [a, setA] = useState<string>("");
@@ -43,14 +36,12 @@ export default function KinshipPage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl p-4 sm:p-6 space-y-4">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-bold flex items-center gap-2">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Users className="h-5 w-5" /> Lien de parenté
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Sélectionnez deux personnes pour calculer leur relation (ancêtre commun le plus récent).
-        </p>
+        </h2>
+        <p className="text-sm text-muted-foreground">Sélectionnez deux personnes pour calculer leur relation (ancêtre commun le plus récent).</p>
       </div>
 
       <Card className="p-4 space-y-3">
@@ -67,16 +58,12 @@ export default function KinshipPage() {
           {result.mrcaId && (
             <div className="text-sm">
               Ancêtre commun :{" "}
-              <Link
-                to={`/persons/${result.mrcaId}`}
-                className="font-semibold text-primary underline underline-offset-2"
-              >
+              <Link to={`/persons/${result.mrcaId}`} className="font-semibold text-primary underline underline-offset-2">
                 {personLabel(result.mrcaId)}
               </Link>
               <span className="text-muted-foreground">
                 {" "}
-                (à {result.depthA} génération{result.depthA > 1 ? "s" : ""} de A, {result.depthB} de
-                B)
+                (à {result.depthA} génération{result.depthA > 1 ? "s" : ""} de A, {result.depthB} de B)
               </span>
             </div>
           )}
@@ -111,24 +98,13 @@ function PersonPicker({
       <div className="text-xs font-medium">{label}</div>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className="w-full justify-between font-normal"
-          >
-            <span className="truncate">
-              {selected ? `${selected.lastName} ${selected.firstName}` : "Choisir…"}
-            </span>
+          <Button variant="outline" role="combobox" aria-expanded={open} className="w-full justify-between font-normal">
+            <span className="truncate">{selected ? `${selected.lastName} ${selected.firstName}` : "Choisir…"}</span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-          <Command
-            filter={(itemValue, search) =>
-              itemValue.toLowerCase().includes(search.toLowerCase()) ? 1 : 0
-            }
-          >
+          <Command filter={(itemValue, search) => (itemValue.toLowerCase().includes(search.toLowerCase()) ? 1 : 0)}>
             <CommandInput placeholder="Rechercher un nom…" />
             <CommandList>
               <CommandEmpty>Aucune personne trouvée.</CommandEmpty>
@@ -144,17 +120,10 @@ function PersonPicker({
                         setOpen(false);
                       }}
                     >
-                      <Check
-                        className={cn(
-                          "mr-2 h-4 w-4",
-                          value === p.id ? "opacity-100" : "opacity-0",
-                        )}
-                      />
+                      <Check className={cn("mr-2 h-4 w-4", value === p.id ? "opacity-100" : "opacity-0")} />
                       <span className="font-medium">{p.lastName}</span>
                       <span className="ml-1">{p.firstName}</span>
-                      {p.birth && (
-                        <span className="ml-2 text-xs text-muted-foreground">({p.birth})</span>
-                      )}
+                      {p.birth && <span className="ml-2 text-xs text-muted-foreground">({p.birth})</span>}
                     </CommandItem>
                   );
                 })}

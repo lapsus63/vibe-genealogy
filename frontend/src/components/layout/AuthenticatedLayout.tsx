@@ -2,17 +2,9 @@ import { useEffect, useState } from "react";
 import { Outlet, Link, useNavigate, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/genealogy/auth-context";
-import {
-  createTree,
-  fetchTrees,
-  getActiveTreeId,
-  isDemoMode,
-  reloadTree,
-  setActiveTreeId,
-  type TreeSummary,
-} from "@/lib/genealogy/api";
+import { createTree, fetchTrees, getActiveTreeId, isDemoMode, reloadTree, setActiveTreeId, type TreeSummary } from "@/lib/genealogy/api";
 import { Button } from "@/components/ui/button";
-import { TreePine, Search, Users, Upload, LogOut, RotateCw } from "lucide-react";
+import { TreePine, Search, Upload, LogOut, RotateCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -39,8 +31,7 @@ export default function AuthenticatedLayout() {
     const current = getActiveTreeId();
     const stillValid = current && trees.some((t) => t.id === current);
     if (!stillValid) {
-      const preferred =
-        trees.find((t) => t.slug === "default") ?? trees[0];
+      const preferred = trees.find((t) => t.slug === "default") ?? trees[0];
       setActiveTreeId(preferred.id);
       setActiveTreeIdState(preferred.id);
       void queryClient.invalidateQueries({ queryKey: ["tree"] });
@@ -90,17 +81,12 @@ export default function AuthenticatedLayout() {
   }
 
   if (!ready || !session) {
-    return (
-      <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">
-        Chargement…
-      </div>
-    );
+    return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Chargement…</div>;
   }
 
   const links = [
     { to: "/tree", label: "Arbre", icon: TreePine },
     { to: "/search", label: "Recherche", icon: Search },
-    { to: "/kinship", label: "Parenté", icon: Users },
     { to: "/import-export", label: "Import/Export", icon: Upload },
   ] as const;
 
@@ -125,14 +111,7 @@ export default function AuthenticatedLayout() {
             </select>
           )}
           {!isDemoMode() && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs px-2"
-              title="Créer un nouvel arbre"
-              aria-label="Créer un nouvel arbre"
-              onClick={() => void onCreateTree()}
-            >
+            <Button variant="ghost" size="sm" className="text-xs px-2" title="Créer un nouvel arbre" aria-label="Créer un nouvel arbre" onClick={() => void onCreateTree()}>
               +
             </Button>
           )}
@@ -174,9 +153,7 @@ export default function AuthenticatedLayout() {
               to={l.to}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                active
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted",
+                active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
               )}
             >
               <Icon className="h-3.5 w-3.5" />

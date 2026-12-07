@@ -7,8 +7,14 @@ import com.family.tree.domain.service.TreeExpander;
 import com.family.tree.domain.support.SemanticIds;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -16,7 +22,7 @@ import java.util.stream.Collectors;
  * après chaque mutation pour déclencher persistance + WAL (arbre du {@link TreeContext}).
  */
 @Service
-public class GenealogyService implements TreeQuery, PersonEditing, RelationEditing {
+public class GenealogyService implements TreeQuery, PersonEditing, RelationEditing, SourceEditing {
 
     private final TreeRepository repository;
     private final TreeExpander expander = new TreeExpander();
@@ -53,13 +59,44 @@ public class GenealogyService implements TreeQuery, PersonEditing, RelationEditi
     }
 
     @Override
-    public Person create(String firstName, String lastName, Sex sex) {
+    public Person createWithRelation(String firstName, String lastName, Sex sex, String relationType, String relatedPersonId) {
         Genealogy genealogy = g();
+        boolean hasExistingPersons = !genealogy.allPersons().isEmpty();
+        String normalizedType = relationType == null ? "" : relationType.trim().toLowerCase(Locale.ROOT);
+        String relatedId = relatedPersonId == null ? "" : relatedPersonId.trim();
+        Person relatedPerson = null;
+
+        if (hasExistingPersons) {
+            if (normalizedType.isBlank() || relatedId.isBlank()) {
+                throw new IllegalArgumentException("Une relation avec une personne existante est obligatoire");
+            }
+            if (!Set.of("parent", "child", "spouse").contains(normalizedType)) {
+                throw new IllegalArgumentException("Type de relation invalide : " + relationType);
+            }
+            relatedPerson = genealogy.person(relatedId);
+            if (relatedPerson == null) throw new IllegalArgumentException("Personne liée introuvable : " + relatedId);
+        } else if (!normalizedType.isBlank() || !relatedId.isBlank()) {
+            throw new IllegalArgumentException("L'arbre ne contient aucune personne à relier");
+        }
+
+        Person person = createPerson(genealogy, firstName, lastName, sex);
+        if (relatedPerson != null) {
+            switch (normalizedType) {
+                case "parent" -> createUnionIn(genealogy, relatedPerson.id(), null).children().add(person.id());
+                case "child" -> createUnionIn(genealogy, person.id(), null).children().add(relatedPerson.id());
+                case "spouse" -> createUnionIn(genealogy, person.id(), relatedPerson.id());
+                default -> throw new IllegalStateException("Type de relation non géré : " + normalizedType);
+            }
+        }
+        touch(genealogy);
+        return person;
+    }
+
+    private Person createPerson(Genealogy genealogy, String firstName, String lastName, Sex sex) {
         Set<String> existing = genealogy.allPersons().stream().map(Person::id).collect(Collectors.toCollection(HashSet::new));
         String id = SemanticIds.forPerson(firstName, lastName, null, existing);
         Person p = new Person(id, firstName, lastName, sex);
         genealogy.addPerson(p);
-        touch(genealogy);
         return p;
     }
 
@@ -97,20 +134,38 @@ public class GenealogyService implements TreeQuery, PersonEditing, RelationEditi
 
     @Override
     public void delete(String id) {
+        deleteAll(List.of(id));
+    }
+
+    @Override
+    public void deleteAll(Collection<String> ids) {
         Genealogy genealogy = g();
-        genealogy.removePerson(id);
+        if (ids == null || ids.isEmpty()) throw new IllegalArgumentException("Aucune personne sélectionnée");
+        Set<String> uniqueIds = new LinkedHashSet<>(ids);
+        for (String id : uniqueIds) {
+            if (id == null || genealogy.person(id) == null) throw new IllegalArgumentException("Personne introuvable : " + id);
+        }
+        if (genealogy.wouldDisconnectRemaining(uniqueIds)) {
+            throw new IllegalArgumentException("La suppression détacherait des personnes non sélectionnées du reste de l'arbre");
+        }
+        for (String id : uniqueIds) genealogy.removePerson(id);
         touch(genealogy);
     }
 
     @Override
     public String createUnion(String a, String b) {
         Genealogy genealogy = g();
+        Union u = createUnionIn(genealogy, a, b);
+        touch(genealogy);
+        return u.id();
+    }
+
+    private Union createUnionIn(Genealogy genealogy, String a, String b) {
         Set<String> existing = genealogy.allUnions().stream().map(Union::id).collect(Collectors.toCollection(HashSet::new));
         String id = SemanticIds.forUnion(a, b, existing);
         Union u = new Union(id, a, b);
         genealogy.addUnion(u);
-        touch(genealogy);
-        return u.id();
+        return u;
     }
 
     @Override
@@ -135,5 +190,84 @@ public class GenealogyService implements TreeQuery, PersonEditing, RelationEditi
         Union u = genealogy.union(unionId);
         if (u != null) u.children().remove(childId);
         touch(genealogy);
+    }
+
+    @Override
+    public List<Source> listSources() {
+        return new ArrayList<>(g().allSources());
+    }
+
+    @Override
+    public Source createSource(String title, String author, String publication, String repositoryName, String url) {
+        if (title == null || title.isBlank()) throw new IllegalArgumentException("Titre requis");
+        Genealogy genealogy = g();
+        String id = "src-" + UUID.randomUUID().toString().substring(0, 8);
+        Source s = new Source(id, title.trim(), blankToNull(author), blankToNull(publication), blankToNull(repositoryName), blankToNull(url));
+        genealogy.addSource(s);
+        touch(genealogy);
+        return s;
+    }
+
+    @Override
+    public Source updateSource(String sourceId, String title, String author, String publication, String repositoryName, String url) {
+        if (title == null || title.isBlank()) throw new IllegalArgumentException("Titre requis");
+        Genealogy genealogy = g();
+        if (genealogy.source(sourceId) == null) throw new IllegalArgumentException("Source introuvable : " + sourceId);
+        Source updated = new Source(sourceId, title.trim(), blankToNull(author), blankToNull(publication), blankToNull(repositoryName), blankToNull(url));
+        genealogy.addSource(updated);
+        touch(genealogy);
+        return updated;
+    }
+
+    @Override
+    public void deleteSource(String sourceId) {
+        Genealogy genealogy = g();
+        genealogy.removeSource(sourceId);
+        touch(genealogy);
+    }
+
+    @Override
+    public Citation addCitation(String personId, String sourceId, String page, String note, String scanUrl) {
+        Genealogy genealogy = g();
+        Person p = genealogy.person(personId);
+        if (p == null) throw new IllegalArgumentException("Personne introuvable : " + personId);
+        if (genealogy.source(sourceId) == null) throw new IllegalArgumentException("Source introuvable : " + sourceId);
+        Citation c = new Citation("cit-" + UUID.randomUUID().toString().substring(0, 8), sourceId, blankToNull(page), blankToNull(note), blankToNull(scanUrl));
+        p.citations().add(c);
+        touch(genealogy);
+        return c;
+    }
+
+    @Override
+    public Citation updateCitation(String personId, String citationId, String sourceId, String page, String note, String scanUrl) {
+        Genealogy genealogy = g();
+        Person p = genealogy.person(personId);
+        if (p == null) throw new IllegalArgumentException("Personne introuvable : " + personId);
+        if (genealogy.source(sourceId) == null) throw new IllegalArgumentException("Source introuvable : " + sourceId);
+        int idx = -1;
+        for (int i = 0; i < p.citations().size(); i++) {
+            if (p.citations().get(i).id().equals(citationId)) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx < 0) throw new IllegalArgumentException("Citation introuvable : " + citationId);
+        Citation updated = new Citation(citationId, sourceId, blankToNull(page), blankToNull(note), blankToNull(scanUrl));
+        p.citations().set(idx, updated);
+        touch(genealogy);
+        return updated;
+    }
+
+    @Override
+    public void deleteCitation(String personId, String citationId) {
+        Genealogy genealogy = g();
+        Person p = genealogy.person(personId);
+        if (p == null) throw new IllegalArgumentException("Personne introuvable : " + personId);
+        p.citations().removeIf(c -> c.id().equals(citationId));
+        touch(genealogy);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 }

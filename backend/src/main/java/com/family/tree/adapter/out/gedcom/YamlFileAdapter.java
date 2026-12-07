@@ -57,6 +57,11 @@ public class YamlFileAdapter implements FileFormatAdapter {
                 count++;
             }
         }
+        for (Source s : incoming.allSources()) {
+            if (target.source(s.id()) == null) {
+                target.addSource(s);
+            }
+        }
         return count;
     }
 
@@ -94,6 +99,12 @@ public class YamlFileAdapter implements FileFormatAdapter {
                         if (pe != null) p.events().add(pe);
                     }
                 }
+                if (yp.citations != null) {
+                    for (YamlCitation yc : yp.citations) {
+                        Citation c = toCitation(yc);
+                        if (c != null) p.citations().add(c);
+                    }
+                }
                 g.addPerson(p);
             }
         }
@@ -119,6 +130,19 @@ public class YamlFileAdapter implements FileFormatAdapter {
                 g.addUnion(u);
             }
         }
+        if (doc.sources != null) {
+            for (YamlSource ys : doc.sources) {
+                if (ys == null || ys.id == null || ys.id.isBlank() || ys.title == null || ys.title.isBlank()) continue;
+                g.addSource(new Source(
+                    ys.id,
+                    ys.title,
+                    blankToNull(ys.author),
+                    blankToNull(ys.publication),
+                    blankToNull(ys.repository),
+                    blankToNull(ys.url)
+                ));
+            }
+        }
         return g;
     }
 
@@ -138,6 +162,9 @@ public class YamlFileAdapter implements FileFormatAdapter {
             if (!p.events().isEmpty()) {
                 yp.events = p.events().stream().map(this::fromEvent).toList();
             }
+            if (!p.citations().isEmpty()) {
+                yp.citations = p.citations().stream().map(this::fromCitation).toList();
+            }
             doc.persons.add(yp);
         }
         doc.unions = new ArrayList<>();
@@ -155,6 +182,9 @@ public class YamlFileAdapter implements FileFormatAdapter {
                 yu.events = u.events().stream().map(this::fromEvent).toList();
             }
             doc.unions.add(yu);
+        }
+        if (!source.allSources().isEmpty()) {
+            doc.sources = source.allSources().stream().map(this::fromSource).toList();
         }
         return doc;
     }
@@ -183,6 +213,35 @@ public class YamlFileAdapter implements FileFormatAdapter {
         return ye;
     }
 
+    private Citation toCitation(YamlCitation yc) {
+        if (yc == null || yc.sourceId == null || yc.sourceId.isBlank()) return null;
+        String id = (yc.id == null || yc.id.isBlank())
+            ? "cit-" + UUID.randomUUID().toString().substring(0, 8)
+            : yc.id;
+        return new Citation(id, yc.sourceId, blankToNull(yc.page), blankToNull(yc.note), blankToNull(yc.scanUrl));
+    }
+
+    private YamlCitation fromCitation(Citation c) {
+        YamlCitation yc = new YamlCitation();
+        yc.id = c.id();
+        yc.sourceId = c.sourceId();
+        yc.page = blankToNull(c.page());
+        yc.note = blankToNull(c.note());
+        yc.scanUrl = blankToNull(c.scanUrl());
+        return yc;
+    }
+
+    private YamlSource fromSource(Source s) {
+        YamlSource ys = new YamlSource();
+        ys.id = s.id();
+        ys.title = s.title();
+        ys.author = blankToNull(s.author());
+        ys.publication = blankToNull(s.publication());
+        ys.repository = blankToNull(s.repository());
+        ys.url = blankToNull(s.url());
+        return ys;
+    }
+
     private static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s;
     }
@@ -191,6 +250,7 @@ public class YamlFileAdapter implements FileFormatAdapter {
     public static class YamlDocument {
         public List<YamlPerson> persons;
         public List<YamlUnion> unions;
+        public List<YamlSource> sources;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -202,6 +262,7 @@ public class YamlFileAdapter implements FileFormatAdapter {
         public String biography;
         public String occupation;
         public List<YamlEvent> events;
+        public List<YamlCitation> citations;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -221,5 +282,24 @@ public class YamlFileAdapter implements FileFormatAdapter {
         public String date;
         public String place;
         public String description;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class YamlSource {
+        public String id;
+        public String title;
+        public String author;
+        public String publication;
+        public String repository;
+        public String url;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class YamlCitation {
+        public String id;
+        public String sourceId;
+        public String page;
+        public String note;
+        public String scanUrl;
     }
 }

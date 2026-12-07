@@ -1,7 +1,6 @@
 // Thin API client for the Spring Boot backend, with mock fallback so the preview stays interactive when in demo mode.
 
-import type { ExpandParams, PersonDetail, TreeGraph, MediaAsset } from "./types";
-import { mockExpand, mockPerson, mockGraph } from "./mock-data";
+import type { ExpandParams, PersonDetail, TreeGraph, MediaAsset, Source, Citation } from "./types";
 
 const getApiBaseUrl = (): string => {
   const envUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -68,7 +67,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as T;
+  const body = await res.text();
+  return body.trim() ? (JSON.parse(body) as T) : (undefined as T);
 }
 
 export interface AuthUser {
@@ -123,7 +123,10 @@ function fixGraphUrls(graph: TreeGraph): TreeGraph {
 }
 
 export async function fetchExpand(params: ExpandParams): Promise<TreeGraph> {
-  if (isDemoMode()) return mockExpand(params.rootId, params.ascendants, params.descendants, params.mode);
+  if (isDemoMode()) {
+    const { mockExpand } = await import("./mock-data");
+    return mockExpand(params.rootId, params.ascendants, params.descendants, params.mode);
+  }
   const q = new URLSearchParams({
     rootId: params.rootId,
     ascendants: String(params.ascendants),
@@ -135,13 +138,17 @@ export async function fetchExpand(params: ExpandParams): Promise<TreeGraph> {
 }
 
 export async function fetchTreeRoot(): Promise<TreeGraph> {
-  if (isDemoMode()) return mockGraph;
+  if (isDemoMode()) {
+    const { mockGraph } = await import("./mock-data");
+    return mockGraph;
+  }
   const res = await request<TreeGraph>("/api/tree");
   return fixGraphUrls(res);
 }
 
 export async function fetchPerson(id: string): Promise<PersonDetail> {
   if (isDemoMode()) {
+    const { mockPerson } = await import("./mock-data");
     const p = mockPerson(id);
     if (!p) throw new Error("Personne introuvable");
     return p;
@@ -160,25 +167,12 @@ export interface AdvancedSearchQuery {
 function personMatches(p: PersonDetail, f: AdvancedSearchQuery): boolean {
   const q = (f.q ?? "").trim().toLowerCase();
   if (q) {
-    const hay = [
-      p.firstName,
-      p.lastName,
-      p.biography,
-      p.occupation,
-      p.birthPlace,
-      p.deathPlace,
-      ...(p.events?.map((e) => `${e.place ?? ""} ${e.description ?? ""}`) ?? []),
-    ]
-      .join(" ")
-      .toLowerCase();
+    const hay = [p.firstName, p.lastName, p.biography, p.occupation, p.birthPlace, p.deathPlace, ...(p.events?.map((e) => `${e.place ?? ""} ${e.description ?? ""}`) ?? [])].join(" ").toLowerCase();
     if (!hay.includes(q)) return false;
   }
   const place = (f.place ?? "").trim().toLowerCase();
   if (place) {
-    const places = [p.birthPlace, p.deathPlace, ...(p.events?.map((e) => e.place) ?? [])]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
+    const places = [p.birthPlace, p.deathPlace, ...(p.events?.map((e) => e.place) ?? [])].filter(Boolean).join(" ").toLowerCase();
     if (!places.includes(place)) return false;
   }
   const parseYear = (s?: string) => {
@@ -199,6 +193,7 @@ function personMatches(p: PersonDetail, f: AdvancedSearchQuery): boolean {
 
 export async function searchPersonsAdvanced(f: AdvancedSearchQuery): Promise<PersonDetail[]> {
   if (isDemoMode()) {
+    const { mockGraph, mockPerson } = await import("./mock-data");
     return mockGraph.nodes.map((p) => mockPerson(p.id)!).filter((p) => p && personMatches(p, f));
   }
   const params = new URLSearchParams();
@@ -215,7 +210,10 @@ export async function searchPersons(query: string): Promise<PersonDetail[]> {
 }
 
 export async function fetchAllPersons(): Promise<PersonDetail[]> {
-  if (isDemoMode()) return mockGraph.nodes.map((p) => mockPerson(p.id)!).filter(Boolean);
+  if (isDemoMode()) {
+    const { mockGraph, mockPerson } = await import("./mock-data");
+    return mockGraph.nodes.map((p) => mockPerson(p.id)!).filter(Boolean);
+  }
   const res = await request<PersonDetail[]>(`/api/persons`);
   return (res || []).map(fixMediaUrls);
 }
@@ -310,10 +308,28 @@ export async function uploadPersonMedia(id: string, file: File): Promise<MediaAs
   return asset;
 }
 
-export async function createPerson(data: { firstName: string; lastName: string; sex: "M" | "F" | "U" }) {
+export type PersonRelationType = "parent" | "spouse" | "child";
+
+export interface CreatePersonPayload {
+  firstName: string;
+  lastName: string;
+  sex: "M" | "F" | "U";
+  relationType?: PersonRelationType;
+  relatedPersonId?: string;
+}
+
+export async function createPerson(data: CreatePersonPayload): Promise<PersonDetail> {
   if (isDemoMode()) {
-    const { createMockPerson } = await import("./mock-data");
-    return createMockPerson(data.firstName, data.lastName, data.sex);
+    if (mockGraph.nodes.length > 0 && (!data.relationType || !data.relatedPersonId)) {
+      throw new Error("Une relation avec une personne existante est obligatoire");
+    }
+    if (data.relatedPersonId && !mockGraph.nodes.some((person) => person.id === data.relatedPersonId)) {
+      throw new Error("Personne liée introuvable");
+    }
+    const { addMockRelation, createMockPerson } = await import("./mock-data");
+    const person = createMockPerson(data.firstName, data.lastName, data.sex);
+    if (data.relationType && data.relatedPersonId) addMockRelation(data.relationType, person.id, data.relatedPersonId);
+    return person;
   }
   return request<PersonDetail>("/api/persons", {
     method: "POST",
@@ -321,11 +337,27 @@ export async function createPerson(data: { firstName: string; lastName: string; 
   });
 }
 
-export async function addRelation(
-  type: "parent" | "spouse" | "child",
-  personId: string,
-  targetId: string
-): Promise<void> {
+export async function deletePerson(id: string): Promise<void> {
+  if (isDemoMode()) {
+    const { deleteMockPerson } = await import("./mock-data");
+    return deleteMockPerson(id);
+  }
+  await request(`/api/persons/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export async function deletePersons(ids: string[]): Promise<void> {
+  if (ids.length === 0) throw new Error("Aucune personne sélectionnée");
+  if (isDemoMode()) {
+    const { deleteMockPersons } = await import("./mock-data");
+    return deleteMockPersons(ids);
+  }
+  await request("/api/persons/delete", {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  });
+}
+
+export async function addRelation(type: "parent" | "spouse" | "child", personId: string, targetId: string): Promise<void> {
   if (isDemoMode()) {
     const { addMockRelation } = await import("./mock-data");
     return addMockRelation(type, personId, targetId);
@@ -338,7 +370,7 @@ export async function addRelation(
   } else if (type === "parent") {
     const res = await request<{ unionId: string }>("/api/relations/unions", {
       method: "POST",
-      body: JSON.stringify({ spouseA: targetId, spouseB: targetId }),
+      body: JSON.stringify({ spouseA: targetId, spouseB: null }),
     });
     await request(`/api/relations/unions/${res.unionId}/children/${personId}`, {
       method: "POST",
@@ -346,7 +378,7 @@ export async function addRelation(
   } else if (type === "child") {
     const res = await request<{ unionId: string }>("/api/relations/unions", {
       method: "POST",
-      body: JSON.stringify({ spouseA: personId, spouseB: personId }),
+      body: JSON.stringify({ spouseA: personId, spouseB: null }),
     });
     await request(`/api/relations/unions/${res.unionId}/children/${targetId}`, {
       method: "POST",
@@ -354,13 +386,117 @@ export async function addRelation(
   }
 }
 
-export async function removeRelation(
-  type: "parent" | "spouse" | "child",
-  personId: string,
-  targetId: string
-): Promise<void> {
+export async function removeRelation(type: "parent" | "spouse" | "child", personId: string, targetId: string): Promise<void> {
   if (isDemoMode()) {
     const { removeMockRelation } = await import("./mock-data");
     return removeMockRelation(type, personId, targetId);
   }
+  const graph = await fetchTreeRoot();
+  const edge = graph.edges.find((candidate) => {
+    if (type === "spouse") {
+      return candidate.type === "SPOUSE" && candidate.unionId && ((candidate.source === personId && candidate.target === targetId) || (candidate.source === targetId && candidate.target === personId));
+    }
+    const parentId = type === "parent" ? targetId : personId;
+    const childId = type === "parent" ? personId : targetId;
+    return candidate.type === "PARENT_CHILD" && candidate.source === parentId && candidate.target === childId && candidate.unionId;
+  });
+  if (!edge?.unionId) throw new Error("Relation introuvable");
+
+  if (type === "spouse") {
+    await request(`/api/relations/unions/${encodeURIComponent(edge.unionId)}`, { method: "DELETE" });
+  } else {
+    const childId = type === "parent" ? personId : targetId;
+    await request(`/api/relations/unions/${encodeURIComponent(edge.unionId)}/children/${encodeURIComponent(childId)}`, {
+      method: "DELETE",
+    });
+  }
+}
+
+export async function deletePersonMedia(personId: string, mediaId: string): Promise<void> {
+  if (isDemoMode()) {
+    const { deleteMockMedia } = await import("./mock-data");
+    return deleteMockMedia(personId, mediaId);
+  }
+  await request(`/api/media/${encodeURIComponent(personId)}/${encodeURIComponent(mediaId)}`, {
+    method: "DELETE",
+  });
+}
+
+export interface SourcePayload {
+  title: string;
+  author?: string;
+  publication?: string;
+  repository?: string;
+  url?: string;
+}
+
+export async function createSource(payload: SourcePayload): Promise<Source> {
+  if (isDemoMode()) {
+    const { createMockSource } = await import("./mock-data");
+    return createMockSource(payload);
+  }
+  return request<Source>("/api/sources", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateSource(sourceId: string, payload: SourcePayload): Promise<Source> {
+  if (isDemoMode()) {
+    const { updateMockSource } = await import("./mock-data");
+    return updateMockSource(sourceId, payload);
+  }
+  return request<Source>(`/api/sources/${encodeURIComponent(sourceId)}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteSource(sourceId: string): Promise<void> {
+  if (isDemoMode()) {
+    const { deleteMockSource } = await import("./mock-data");
+    return deleteMockSource(sourceId);
+  }
+  await request(`/api/sources/${encodeURIComponent(sourceId)}`, {
+    method: "DELETE",
+  });
+}
+
+export interface CitationPayload {
+  sourceId: string;
+  page?: string;
+  note?: string;
+  scanUrl?: string;
+}
+
+export async function addCitation(personId: string, payload: CitationPayload): Promise<Citation> {
+  if (isDemoMode()) {
+    const { addMockCitation } = await import("./mock-data");
+    return addMockCitation(personId, payload);
+  }
+  return request<Citation>(`/api/persons/${encodeURIComponent(personId)}/citations`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCitation(personId: string, citationId: string, payload: CitationPayload): Promise<Citation> {
+  if (isDemoMode()) {
+    const { updateMockCitation } = await import("./mock-data");
+    return updateMockCitation(personId, citationId, payload);
+  }
+  return request<Citation>(`/api/persons/${encodeURIComponent(personId)}/citations/${encodeURIComponent(citationId)}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCitation(personId: string, citationId: string): Promise<void> {
+  if (isDemoMode()) {
+    const { deleteMockCitation } = await import("./mock-data");
+    return deleteMockCitation(personId, citationId);
+  }
+  await request(`/api/persons/${encodeURIComponent(personId)}/citations/${encodeURIComponent(citationId)}`, {
+    method: "DELETE",
+  });
 }

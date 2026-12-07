@@ -101,8 +101,7 @@ public class FileSystemMediaRepository implements MediaRepository {
             } catch (Exception ignored) {}
         }
         try {
-            Path demoMediaDir = trees.mediaDir("system/demo");
-            Path treesRoot = demoMediaDir.getParent().getParent();
+            Path treesRoot = trees.treesRoot();
             if (Files.isDirectory(treesRoot)) {
                 try (Stream<Path> owners = Files.list(treesRoot)) {
                     for (Path ownerDir : owners.filter(Files::isDirectory).toList()) {

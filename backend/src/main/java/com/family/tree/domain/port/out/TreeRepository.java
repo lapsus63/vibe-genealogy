@@ -33,6 +33,9 @@ public interface TreeRepository {
 
     Path mediaDir(String treeId);
 
+    /** Dossier racine contenant tous les arbres ({@code data/trees/}). */
+    Path treesRoot();
+
     /** Assure qu'un arbre démo système existe (bootstrap / migration legacy). */
     void ensureSystemDemo();
 

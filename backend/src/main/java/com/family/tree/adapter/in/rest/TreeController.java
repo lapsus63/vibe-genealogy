@@ -3,16 +3,19 @@ package com.family.tree.adapter.in.rest;
 import com.family.tree.domain.model.*;
 import com.family.tree.domain.port.in.PersonEditing;
 import com.family.tree.domain.port.in.RelationEditing;
+import com.family.tree.domain.port.in.SourceEditing;
 import com.family.tree.domain.port.in.TreeQuery;
 import com.family.tree.application.TreeContext;
 import com.family.tree.domain.port.out.MediaRepository;
 import com.family.tree.domain.port.out.TreeRepository;
 import com.family.tree.domain.service.KinshipCalculator;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -27,14 +30,16 @@ public class TreeController {
     private final TreeQuery treeQuery;
     private final PersonEditing personEditing;
     private final RelationEditing relationEditing;
+    private final SourceEditing sourceEditing;
     private final MediaRepository media;
     private final TreeRepository trees;
     private final KinshipCalculator kinship = new KinshipCalculator();
 
-    public TreeController(TreeQuery q, PersonEditing p, RelationEditing r, MediaRepository m, TreeRepository trees) {
+    public TreeController(TreeQuery q, PersonEditing p, RelationEditing r, SourceEditing s, MediaRepository m, TreeRepository trees) {
         this.treeQuery = q;
         this.personEditing = p;
         this.relationEditing = r;
+        this.sourceEditing = s;
         this.media = m;
         this.trees = trees;
     }
@@ -77,7 +82,12 @@ public class TreeController {
 
     @PostMapping("/persons")
     public PersonDetailDto create(@RequestBody CreatePersonRequest req) throws Exception {
-        Person p = personEditing.create(req.firstName(), req.lastName(), req.sex());
+        Person p;
+        try {
+            p = personEditing.createWithRelation(req.firstName(), req.lastName(), req.sex(), req.relationType(), req.relatedPersonId());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage(), e);
+        }
         return PersonDetailDto.from(p, treeQuery.fullTree(), List.of());
     }
 
@@ -93,7 +103,20 @@ public class TreeController {
 
     @DeleteMapping("/persons/{id}")
     public void delete(@PathVariable String id) {
-        personEditing.delete(id);
+        try {
+            personEditing.delete(id);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage(), e);
+        }
+    }
+
+    @PostMapping("/persons/delete")
+    public void deleteMany(@RequestBody DeletePersonsRequest req) {
+        try {
+            personEditing.deleteAll(req.ids());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage(), e);
+        }
     }
 
     @PostMapping("/relations/unions")
@@ -164,6 +187,53 @@ public class TreeController {
             .body(new InputStreamResource(media.open(personId, id)));
     }
 
+    @GetMapping("/sources")
+    public List<SourceDto> listSources() {
+        return sourceEditing.listSources().stream().map(SourceDto::from).toList();
+    }
+
+    @PostMapping("/sources")
+    public SourceDto createSource(@RequestBody SourceRequest body) {
+        return SourceDto.from(sourceEditing.createSource(
+            body.title(), body.author(), body.publication(), body.repository(), body.url()
+        ));
+    }
+
+    @PutMapping("/sources/{sourceId}")
+    public SourceDto updateSource(@PathVariable String sourceId, @RequestBody SourceRequest body) {
+        return SourceDto.from(sourceEditing.updateSource(
+            sourceId, body.title(), body.author(), body.publication(), body.repository(), body.url()
+        ));
+    }
+
+    @DeleteMapping("/sources/{sourceId}")
+    public void deleteSource(@PathVariable String sourceId) {
+        sourceEditing.deleteSource(sourceId);
+    }
+
+    @PostMapping("/persons/{personId}/citations")
+    public CitationDto addCitation(@PathVariable String personId, @RequestBody CitationRequest body) {
+        return CitationDto.from(sourceEditing.addCitation(
+            personId, body.sourceId(), body.page(), body.note(), body.scanUrl()
+        ));
+    }
+
+    @PutMapping("/persons/{personId}/citations/{citationId}")
+    public CitationDto updateCitation(
+        @PathVariable String personId,
+        @PathVariable String citationId,
+        @RequestBody CitationRequest body
+    ) {
+        return CitationDto.from(sourceEditing.updateCitation(
+            personId, citationId, body.sourceId(), body.page(), body.note(), body.scanUrl()
+        ));
+    }
+
+    @DeleteMapping("/persons/{personId}/citations/{citationId}")
+    public void deleteCitation(@PathVariable String personId, @PathVariable String citationId) {
+        sourceEditing.deleteCitation(personId, citationId);
+    }
+
     /** Racine : defaultPersonId de l'arbre, sinon luc-dupont-1972, sinon premier id. */
     String pickRoot(Genealogy g) {
         String treeId = TreeContext.treeId();
@@ -224,7 +294,8 @@ public class TreeController {
 
     // ---- DTOs & requêtes -----------------------------------------------
 
-    public record CreatePersonRequest(String firstName, String lastName, Sex sex) {}
+    public record CreatePersonRequest(String firstName, String lastName, Sex sex, String relationType, String relatedPersonId) {}
+    public record DeletePersonsRequest(List<String> ids) {}
     public record UpdatePersonRequest(
         String firstName, String lastName, Sex sex, String biography, String occupation,
         String birth, String birthPlace, String death, String deathPlace
@@ -255,13 +326,29 @@ public class TreeController {
         }
     }
 
+    public record SourceRequest(
+        String title, String author, String publication, String repository, String url
+    ) {}
+
+    public record CitationRequest(
+        String sourceId, String page, String note, String scanUrl
+    ) {}
+
     public record SourceDto(
         String id, String title, String author, String publication, String repository, String url
-    ) {}
+    ) {
+        static SourceDto from(Source s) {
+            return new SourceDto(s.id(), s.title(), s.author(), s.publication(), s.repository(), s.url());
+        }
+    }
 
     public record CitationDto(
         String id, String sourceId, String page, String note, String scanUrl
-    ) {}
+    ) {
+        static CitationDto from(Citation c) {
+            return new CitationDto(c.id(), c.sourceId(), c.page(), c.note(), c.scanUrl());
+        }
+    }
 
     public record NodeDto(
         String id, String firstName, String lastName, String sex,
@@ -305,7 +392,7 @@ public class TreeController {
                     if (u.spouseA() != null && keep.contains(u.spouseA())) {
                         edges.add(new EdgeDto("p-" + u.id() + "-" + c + "-a", "PARENT_CHILD", u.spouseA(), c, u.id()));
                     }
-                    if (u.spouseB() != null && keep.contains(u.spouseB())) {
+                    if (u.spouseB() != null && !u.spouseB().equals(u.spouseA()) && keep.contains(u.spouseB())) {
                         edges.add(new EdgeDto("p-" + u.id() + "-" + c + "-b", "PARENT_CHILD", u.spouseB(), c, u.id()));
                     }
                 }
@@ -342,8 +429,8 @@ public class TreeController {
                 p.occupation(), p.biography(), photoUrl,
                 p.events().stream().map(EventDto::from).toList(),
                 media,
-                List.of(),
-                List.of(),
+                p.citations().stream().map(CitationDto::from).toList(),
+                g.allSources().stream().map(SourceDto::from).toList(),
                 g.parentsOf(p.id()), g.spousesOf(p.id()), g.childrenOf(p.id())
             );
         }
