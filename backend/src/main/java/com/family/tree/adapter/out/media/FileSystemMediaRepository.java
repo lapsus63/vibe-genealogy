@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -91,18 +92,51 @@ public class FileSystemMediaRepository implements MediaRepository {
 
     @Override
     public InputStream open(String personId, String mediaId) throws Exception {
-        Path dir = mediaRoot().resolve(safe(personId));
-        if (!Files.isDirectory(dir)) throw new NoSuchFileException(mediaId);
+        String currentTreeId = TreeContext.treeId();
+        if (currentTreeId != null) {
+            try {
+                Path dir = trees.mediaDir(currentTreeId).resolve(safe(personId));
+                InputStream stream = tryOpenFromDir(dir, mediaId);
+                if (stream != null) return stream;
+            } catch (Exception ignored) {}
+        }
+        try {
+            Path demoMediaDir = trees.mediaDir("system/demo");
+            Path treesRoot = demoMediaDir.getParent().getParent();
+            if (Files.isDirectory(treesRoot)) {
+                try (Stream<Path> owners = Files.list(treesRoot)) {
+                    for (Path ownerDir : owners.filter(Files::isDirectory).toList()) {
+                        try (Stream<Path> slugs = Files.list(ownerDir)) {
+                            for (Path slugDir : slugs.filter(Files::isDirectory).toList()) {
+                                Path dir = slugDir.resolve("media").resolve(safe(personId));
+                                InputStream stream = tryOpenFromDir(dir, mediaId);
+                                if (stream != null) return stream;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+
+        throw new NoSuchFileException(mediaId);
+    }
+
+    private static InputStream tryOpenFromDir(Path dir, String mediaId) {
+        if (!Files.isDirectory(dir)) return null;
         try (Stream<Path> stream = Files.list(dir)) {
-            Path match = stream
+            Optional<Path> match = stream
                 .filter(p -> {
                     String name = p.getFileName().toString();
                     return name.equals(mediaId) || name.startsWith(mediaId + ".");
                 })
-                .findFirst()
-                .orElseThrow(() -> new NoSuchFileException(mediaId));
-            return Files.newInputStream(match);
-        }
+                .findFirst();
+            if (match.isPresent()) {
+                try {
+                    return Files.newInputStream(match.get());
+                } catch (Exception ignored) {}
+            }
+        } catch (Exception ignored) {}
+        return null;
     }
 
     private static String safe(String personId) {

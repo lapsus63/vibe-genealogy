@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps } from "reactflow";
 import { useNavigate } from "react-router-dom";
-import { ChevronUp, ChevronDown, Heart, Info, Sparkles } from "lucide-react";
+import { ChevronUp, ChevronDown, Heart, Info, Sparkles, Pencil } from "lucide-react";
 import type { PersonSummary } from "@/lib/genealogy/types";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +43,21 @@ function PersonNodeInner({ data, selected }: NodeProps<Data>) {
           : "Cliquer pour recentrer l'arbre sur cette personne"
       }
     >
+      {/* Bouton Édition en haut à gauche */}
+      <button
+        type="button"
+        aria-label="Modifier cette personne"
+        title="Modifier cette personne"
+        className="absolute top-1 left-1 z-10 shrink-0 grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
+        onClick={(e) => {
+          e.stopPropagation();
+          window.dispatchEvent(new CustomEvent("edit-person", { detail: { id: person.id } }));
+        }}
+      >
+        <Pencil className="h-3 w-3" />
+      </button>
+
+      {/* Indicateurs de proches masqués */}
       {/* Indicateurs de proches masqués */}
       {hasHiddenParents && (
         <div

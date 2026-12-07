@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPerson, fetchTreeRoot } from "@/lib/genealogy/api";
@@ -7,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { MigrationMap } from "@/components/tree/MigrationMap";
+import { EditPersonModal } from "@/components/tree/EditPersonModal";
 import type { PersonSummary } from "@/lib/genealogy/types";
 import {
   ArrowLeft,
@@ -17,6 +19,7 @@ import {
   FileText,
   ExternalLink,
   Play,
+  Pencil,
 } from "lucide-react";
 
 type PersonTab = "bio" | "timeline" | "gallery" | "sources" | "map" | "family";
@@ -27,6 +30,7 @@ export default function PersonPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const setRoot = useTreeStore((s) => s.setRoot);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
   const rawTab = searchParams.get("tab");
   const currentTab: PersonTab =
@@ -46,27 +50,51 @@ export default function PersonPage() {
 
   return (
     <div className="mx-auto max-w-4xl p-4 sm:p-6 space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" asChild>
           <Link to="/tree">
             <ArrowLeft className="h-4 w-4 mr-1" /> Arbre
           </Link>
         </Button>
-        <Button
-          size="sm"
-          onClick={() => {
-            setRoot(id);
-            navigate("/tree");
-          }}
-        >
-          <Target className="h-4 w-4 mr-1" /> Centrer sur cette personne
-        </Button>
+
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setIsEditOpen(true)}
+          >
+            <Pencil className="h-4 w-4 mr-1" /> Modifier la personne
+          </Button>
+
+          <Button
+            size="sm"
+            onClick={() => {
+              setRoot(id);
+              navigate("/tree");
+            }}
+          >
+            <Target className="h-4 w-4 mr-1" /> Centrer sur cette personne
+          </Button>
+        </div>
       </div>
+
+      <EditPersonModal
+        personId={id}
+        open={isEditOpen}
+        onOpenChange={setIsEditOpen}
+      />
 
       <Card className="p-5">
         <div className="flex flex-col sm:flex-row gap-4">
-          <div className="h-24 w-24 shrink-0 rounded-full bg-muted grid place-items-center text-2xl font-semibold ring-2 ring-primary/40">
-            {(data.firstName[0] ?? "") + (data.lastName[0] ?? "")}
+          <div
+            className="h-24 w-24 shrink-0 rounded-full bg-muted grid place-items-center text-2xl font-semibold ring-2 ring-primary/40 bg-cover bg-center"
+            style={
+              data.photoUrl
+                ? { backgroundImage: `url(${data.photoUrl})` }
+                : undefined
+            }
+          >
+            {!data.photoUrl && (data.firstName[0] ?? "") + (data.lastName[0] ?? "")}
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold truncate">

@@ -230,8 +230,9 @@ public class InMemoryTreeRepository implements TreeRepository {
             try (OutputStream out = Files.newOutputStream(walFile)) {
                 jsonMapper.writeValue(out, g);
             }
+            snapshotTree(treeId);
         } catch (Exception e) {
-            throw new IllegalStateException("Échec écriture WAL pour " + treeId, e);
+            throw new IllegalStateException("Échec écriture WAL / YAML pour " + treeId, e);
         }
     }
 

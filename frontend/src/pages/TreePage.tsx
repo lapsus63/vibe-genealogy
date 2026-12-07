@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { TreeCanvas } from "@/components/tree/TreeCanvas";
 import { ExpansionControls } from "@/components/tree/ExpansionControls";
+import { EditPersonModal } from "@/components/tree/EditPersonModal";
 import { useTreeStore } from "@/lib/genealogy/store";
 import { Button } from "@/components/ui/button";
 import { Settings2, X } from "lucide-react";
@@ -10,6 +11,18 @@ export default function TreePage() {
   const setRoot = useTreeStore((s) => s.setRoot);
   const rootId = useTreeStore((s) => s.rootId);
   const [showControls, setShowControls] = useState(false);
+  const [editingPersonId, setEditingPersonId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleEditEvent = (e: Event) => {
+      const customEvt = e as CustomEvent<{ id: string }>;
+      if (customEvt.detail?.id) {
+        setEditingPersonId(customEvt.detail.id);
+      }
+    };
+    window.addEventListener("edit-person", handleEditEvent);
+    return () => window.removeEventListener("edit-person", handleEditEvent);
+  }, []);
 
   return (
     <div className="relative h-[calc(100vh-96px)] w-full">
@@ -19,6 +32,12 @@ export default function TreePage() {
           setRoot(id);
           toast.success("Arbre recentré", { duration: 1200 });
         }}
+      />
+
+      <EditPersonModal
+        personId={editingPersonId}
+        open={!!editingPersonId}
+        onOpenChange={(open) => !open && setEditingPersonId(null)}
       />
 
       {/* Bouton flottant pour ouvrir les options d'affichage */}

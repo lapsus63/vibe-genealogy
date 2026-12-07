@@ -64,7 +64,7 @@ public class GenealogyService implements TreeQuery, PersonEditing, RelationEditi
     }
 
     @Override
-    public Person update(String id, String firstName, String lastName, Sex sex, String biography, String occupation) {
+    public Person update(String id, String firstName, String lastName, Sex sex, String biography, String occupation, String birth, String birthPlace, String death, String deathPlace) {
         Genealogy genealogy = g();
         Person p = genealogy.person(id);
         if (p == null) throw new IllegalArgumentException("Personne introuvable : " + id);
@@ -73,8 +73,26 @@ public class GenealogyService implements TreeQuery, PersonEditing, RelationEditi
         if (sex != null) p.setSex(sex);
         if (biography != null) p.setBiography(biography);
         if (occupation != null) p.setOccupation(occupation);
+
+        updateOrAddEvent(p, EventType.BIRTH, birth, birthPlace);
+        updateOrAddEvent(p, EventType.DEATH, death, deathPlace);
+
         touch(genealogy);
         return p;
+    }
+
+    private void updateOrAddEvent(Person p, EventType type, String dateStr, String placeStr) {
+        if (dateStr == null && placeStr == null) return;
+        PersonEvent existing = p.events().stream().filter(e -> e.type() == type).findFirst().orElse(null);
+        ApproximateDate date = ApproximateDate.of(dateStr);
+        if (existing != null) {
+            p.events().remove(existing);
+            if ((dateStr != null && !dateStr.isBlank()) || (placeStr != null && !placeStr.isBlank())) {
+                p.events().add(new PersonEvent(existing.id(), type, date, placeStr != null ? placeStr : existing.place(), existing.description()));
+            }
+        } else if ((dateStr != null && !dateStr.isBlank()) || (placeStr != null && !placeStr.isBlank())) {
+            p.events().add(new PersonEvent(java.util.UUID.randomUUID().toString(), type, date, placeStr, null));
+        }
     }
 
     @Override

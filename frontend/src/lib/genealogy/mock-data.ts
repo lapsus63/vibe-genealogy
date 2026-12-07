@@ -269,3 +269,116 @@ export function mockExpand(
     edges: edges.filter((e) => keep.has(e.source) && keep.has(e.target)),
   };
 }
+
+export interface UpdatePersonInput {
+  firstName?: string;
+  lastName?: string;
+  sex?: "M" | "F" | "U";
+  occupation?: string;
+  biography?: string;
+  birth?: string;
+  birthPlace?: string;
+  death?: string;
+  deathPlace?: string;
+}
+
+export function updateMockPerson(id: string, input: UpdatePersonInput): PersonDetail {
+  const idx = people.findIndex((p) => p.id === id);
+  if (idx < 0) throw new Error("Personne introuvable");
+
+  const existing = people[idx];
+  if (input.firstName !== undefined) existing.firstName = input.firstName;
+  if (input.lastName !== undefined) existing.lastName = input.lastName;
+  if (input.sex !== undefined) existing.sex = input.sex;
+  if (input.birth !== undefined) existing.birth = input.birth;
+  if (input.death !== undefined) existing.death = input.death;
+
+  if (input.biography !== undefined) BIOS[id] = input.biography;
+
+  if (!MIGRATIONS_BY_PERSON[id]) MIGRATIONS_BY_PERSON[id] = [];
+  const migrations = MIGRATIONS_BY_PERSON[id];
+
+  if (input.birthPlace !== undefined) {
+    let bEvt = migrations.find((e) => e.description === "Naissance");
+    if (!bEvt && input.birthPlace) {
+      bEvt = { id: `mig-${id}-b`, type: "CUSTOM", date: input.birth, place: input.birthPlace, description: "Naissance" };
+      migrations.unshift(bEvt);
+    } else if (bEvt) {
+      bEvt.place = input.birthPlace;
+      if (input.birth) bEvt.date = input.birth;
+    }
+  }
+
+  if (input.deathPlace !== undefined) {
+    let dEvt = migrations.find((e) => e.description === "Décès");
+    if (!dEvt && input.deathPlace) {
+      dEvt = { id: `mig-${id}-d`, type: "CUSTOM", date: input.death, place: input.deathPlace, description: "Décès" };
+      migrations.push(dEvt);
+    } else if (dEvt) {
+      dEvt.place = input.deathPlace;
+      if (input.death) dEvt.date = input.death;
+    }
+  }
+
+  return mockPerson(id)!;
+}
+
+export function uploadMockMedia(id: string, file: File): Promise<import("./types").MediaAsset> {
+  const objUrl = URL.createObjectURL(file);
+  const kind = file.type.startsWith("image/")
+    ? "photo"
+    : file.type.startsWith("audio/")
+      ? "audio"
+      : file.type.startsWith("video/")
+        ? "video"
+        : "document";
+
+  const newMedia: import("./types").MediaAsset = {
+    id: `m-mock-${Date.now()}`,
+    url: objUrl,
+    kind,
+    caption: file.name,
+    date: new Date().toISOString().split("T")[0],
+  };
+
+  if (!MEDIA_BY_PERSON[id]) MEDIA_BY_PERSON[id] = [];
+  MEDIA_BY_PERSON[id].unshift(newMedia);
+
+  if (kind === "photo") {
+    const p = people.find((x) => x.id === id);
+    if (p) p.photoUrl = objUrl;
+  }
+
+  return Promise.resolve(newMedia);
+}
+
+export function createMockPerson(firstName: string, lastName: string, sex: "M" | "F" | "U"): PersonSummary {
+  const newId = `I${people.length + 100}`;
+  const p: PersonSummary = { id: newId, firstName, lastName, sex };
+  people.push(p);
+  return p;
+}
+
+export function addMockRelation(type: "parent" | "spouse" | "child", personId: string, targetId: string) {
+  if (type === "parent") {
+    edges.push({ id: `p-mock-${Date.now()}`, type: "PARENT_CHILD", source: targetId, target: personId });
+  } else if (type === "child") {
+    edges.push({ id: `p-mock-${Date.now()}`, type: "PARENT_CHILD", source: personId, target: targetId });
+  } else if (type === "spouse") {
+    edges.push({ id: `u-mock-${Date.now()}`, type: "SPOUSE", source: personId, target: targetId, unionId: `F-mock-${Date.now()}` });
+  }
+}
+
+export function removeMockRelation(type: "parent" | "spouse" | "child", personId: string, targetId: string) {
+  if (type === "parent") {
+    const idx = edges.findIndex((e) => e.type === "PARENT_CHILD" && e.source === targetId && e.target === personId);
+    if (idx >= 0) edges.splice(idx, 1);
+  } else if (type === "child") {
+    const idx = edges.findIndex((e) => e.type === "PARENT_CHILD" && e.source === personId && e.target === targetId);
+    if (idx >= 0) edges.splice(idx, 1);
+  } else if (type === "spouse") {
+    const idx = edges.findIndex((e) => e.type === "SPOUSE" && ((e.source === personId && e.target === targetId) || (e.source === targetId && e.target === personId)));
+    if (idx >= 0) edges.splice(idx, 1);
+  }
+}
+

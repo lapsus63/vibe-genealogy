@@ -46,15 +46,16 @@ public class TreeContextFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws IOException {
         try {
             String owner = resolveOwner();
-            if (owner != null) {
-                String requested = request.getHeader(TREE_ID_HEADER);
-                // GET /api/trees* : pas besoin d'arbre actif tant que la liste/création n'en dépend pas
-                if (isTreesCollection(request)) {
-                    TreeContext.set(null, owner);
-                } else {
-                    TreeInfo active = treeAccess.resolveActiveTree(owner, requested);
-                    TreeContext.set(active.id(), owner);
-                }
+            if (owner == null) {
+                owner = "system";
+            }
+            String requested = request.getHeader(TREE_ID_HEADER);
+            // GET /api/trees* : pas besoin d'arbre actif tant que la liste/création n'en dépend pas
+            if (isTreesCollection(request)) {
+                TreeContext.set(null, owner);
+            } else {
+                TreeInfo active = treeAccess.resolveActiveTree(owner, requested);
+                TreeContext.set(active.id(), owner);
             }
             filterChain.doFilter(request, response);
         } catch (ResponseStatusException e) {

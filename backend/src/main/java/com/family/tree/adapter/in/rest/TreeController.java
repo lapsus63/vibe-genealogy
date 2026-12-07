@@ -43,7 +43,7 @@ public class TreeController {
     public TreeGraphDto fullTree() {
         Genealogy g = treeQuery.fullTree();
         String root = pickRoot(g);
-        return TreeGraphDto.of(g, root, g.allPersons().stream().map(Person::id).collect(Collectors.toSet()));
+        return TreeGraphDto.of(g, root, g.allPersons().stream().map(Person::id).collect(Collectors.toSet()), media);
     }
 
     @GetMapping("/tree/expand")
@@ -54,7 +54,7 @@ public class TreeController {
         @RequestParam(defaultValue = "MIXED") String mode
     ) {
         var sub = treeQuery.expand(rootId, ascendants, descendants, mode);
-        return TreeGraphDto.of(treeQuery.fullTree(), rootId, sub.personIds());
+        return TreeGraphDto.of(treeQuery.fullTree(), rootId, sub.personIds(), media);
     }
 
     @GetMapping("/persons")
@@ -83,7 +83,11 @@ public class TreeController {
 
     @PatchMapping("/persons/{id}")
     public PersonDetailDto update(@PathVariable String id, @RequestBody UpdatePersonRequest req) throws Exception {
-        Person p = personEditing.update(id, req.firstName(), req.lastName(), req.sex(), req.biography(), req.occupation());
+        Person p = personEditing.update(
+            id, req.firstName(), req.lastName(), req.sex(),
+            req.biography(), req.occupation(),
+            req.birth(), req.birthPlace(), req.death(), req.deathPlace()
+        );
         return PersonDetailDto.from(p, treeQuery.fullTree(), media.list(id));
     }
 
@@ -100,6 +104,11 @@ public class TreeController {
     @PostMapping("/relations/unions/{unionId}/children/{childId}")
     public void addChild(@PathVariable String unionId, @PathVariable String childId) {
         relationEditing.addChild(unionId, childId);
+    }
+
+    @DeleteMapping("/relations/unions/{unionId}/children/{childId}")
+    public void removeChild(@PathVariable String unionId, @PathVariable String childId) {
+        relationEditing.removeChild(unionId, childId);
     }
 
     @DeleteMapping("/relations/unions/{unionId}")
@@ -148,8 +157,10 @@ public class TreeController {
     ) throws Exception {
         int dot = filename.lastIndexOf('.');
         String id = dot > 0 ? filename.substring(0, dot) : filename;
+        MediaType contentType = org.springframework.http.MediaTypeFactory.getMediaType(filename)
+            .orElse(MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
-            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .contentType(contentType)
             .body(new InputStreamResource(media.open(personId, id)));
     }
 
@@ -214,7 +225,10 @@ public class TreeController {
     // ---- DTOs & requêtes -----------------------------------------------
 
     public record CreatePersonRequest(String firstName, String lastName, Sex sex) {}
-    public record UpdatePersonRequest(String firstName, String lastName, Sex sex, String biography, String occupation) {}
+    public record UpdatePersonRequest(
+        String firstName, String lastName, Sex sex, String biography, String occupation,
+        String birth, String birthPlace, String death, String deathPlace
+    ) {}
     public record CreateUnionRequest(String spouseA, String spouseB) {}
 
     public record GeoPointDto(double lat, double lng) {}
@@ -253,14 +267,24 @@ public class TreeController {
         String id, String firstName, String lastName, String sex,
         String birth, String death, String photoUrl
     ) {
-        static NodeDto from(Person p) {
+        static NodeDto from(Person p, MediaRepository mediaRepo) {
             var b = p.birthEvent();
             var d = p.deathEvent();
+            String photo = null;
+            if (mediaRepo != null) {
+                try {
+                    photo = mediaRepo.list(p.id()).stream()
+                        .filter(m -> m.kind() == MediaAsset.Kind.photo)
+                        .map(m -> m.url().startsWith("/api/") ? m.url() : "/api/media/" + p.id() + "/" + m.id())
+                        .findFirst()
+                        .orElse(null);
+                } catch (Exception ignored) {}
+            }
             return new NodeDto(
                 p.id(), p.firstName(), p.lastName(), p.sex().name(),
                 b != null && b.date() != null ? b.date().raw() : null,
                 d != null && d.date() != null ? d.date().raw() : null,
-                null
+                photo
             );
         }
     }
@@ -268,8 +292,8 @@ public class TreeController {
     public record EdgeDto(String id, String type, String source, String target, String unionId) {}
 
     public record TreeGraphDto(String rootId, List<NodeDto> nodes, List<EdgeDto> edges) {
-        static TreeGraphDto of(Genealogy g, String rootId, Set<String> keep) {
-            var nodes = g.allPersons().stream().filter(p -> keep.contains(p.id())).map(NodeDto::from).toList();
+        static TreeGraphDto of(Genealogy g, String rootId, Set<String> keep, MediaRepository mediaRepo) {
+            var nodes = g.allPersons().stream().filter(p -> keep.contains(p.id())).map(p -> NodeDto.from(p, mediaRepo)).toList();
             List<EdgeDto> edges = new ArrayList<>();
             for (Union u : g.allUnions()) {
                 if (u.spouseA() != null && u.spouseB() != null
@@ -294,7 +318,7 @@ public class TreeController {
         String id, String firstName, String lastName, String sex,
         String birth, String birthPlace, GeoPointDto birthGeo,
         String death, String deathPlace, GeoPointDto deathGeo,
-        String occupation, String biography,
+        String occupation, String biography, String photoUrl,
         List<EventDto> events, List<MediaAsset> media,
         List<CitationDto> citations, List<SourceDto> sources,
         List<String> parents, List<String> spouses, List<String> children
@@ -302,6 +326,11 @@ public class TreeController {
         static PersonDetailDto from(Person p, Genealogy g, List<MediaAsset> media) {
             var b = p.birthEvent();
             var d = p.deathEvent();
+            String photoUrl = media.stream()
+                .filter(m -> m.kind() == MediaAsset.Kind.photo)
+                .map(m -> m.url().startsWith("/api/") ? m.url() : "/api/media/" + p.id() + "/" + m.id())
+                .findFirst()
+                .orElse(null);
             return new PersonDetailDto(
                 p.id(), p.firstName(), p.lastName(), p.sex().name(),
                 b != null && b.date() != null ? b.date().raw() : null,
@@ -310,7 +339,7 @@ public class TreeController {
                 d != null && d.date() != null ? d.date().raw() : null,
                 d != null ? d.place() : null,
                 null,
-                p.occupation(), p.biography(),
+                p.occupation(), p.biography(), photoUrl,
                 p.events().stream().map(EventDto::from).toList(),
                 media,
                 List.of(),
