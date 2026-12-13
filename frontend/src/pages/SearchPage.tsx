@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { KinshipSection } from "./KinshipPage";
 import { Search, X } from "lucide-react";
+import { chronologicalDateValue } from "@/lib/genealogy/dates";
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -94,20 +95,26 @@ export default function SearchPage() {
                 {data.length} résultat{data.length > 1 ? "s" : ""}
               </div>
             )}
-            {data.map((p) => (
-              <Link key={p.id} to={`/persons/${p.id}`}>
-                <Card className="p-3 transition-colors hover:bg-muted/50">
-                  <div className="font-semibold">
-                    {p.firstName} {p.lastName}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {p.birth ?? "?"} – {p.death ?? ""} {p.birthPlace && `· ${p.birthPlace}`}
-                    {p.occupation && ` · ${p.occupation}`}
-                  </div>
-                  {p.biography && <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{p.biography}</div>}
-                </Card>
-              </Link>
-            ))}
+            {data.map((p) => {
+              const occupations = [...p.events]
+                .filter((event) => event.type === "OCCUPATION" && event.description)
+                .sort((a, b) => chronologicalDateValue(a.date) - chronologicalDateValue(b.date) || (a.date ?? "").localeCompare(b.date ?? ""));
+              const occupation = occupations[occupations.length - 1]?.description ?? p.occupation;
+              return (
+                <Link key={p.id} to={`/persons/${p.id}`}>
+                  <Card className="p-3 transition-colors hover:bg-muted/50">
+                    <div className="font-semibold">
+                      {p.firstName} {p.lastName}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {p.birth ?? "?"} – {p.death ?? ""} {p.birthPlace && `· ${p.birthPlace}`}
+                      {occupation && ` · ${occupation}`}
+                    </div>
+                    {p.biography && <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{p.biography}</div>}
+                  </Card>
+                </Link>
+              );
+            })}
             {active && data.length === 0 && <p className="text-sm text-muted-foreground">Aucun résultat.</p>}
           </div>
         </TabsContent>

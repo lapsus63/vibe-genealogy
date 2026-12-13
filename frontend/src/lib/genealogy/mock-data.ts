@@ -1,4 +1,4 @@
-import type { PersonDetail, PersonSummary, Source, TreeEdge, TreeGraph } from "./types";
+import type { PersonDetail, PersonEvent, PersonLocationEventInput, PersonSummary, Source, TreeEdge, TreeGraph } from "./types";
 
 // Small sample family used when the backend is unreachable.
 // Deterministic IDs so URLs remain stable across reloads.
@@ -133,21 +133,63 @@ const MEDIA_BY_PERSON: Record<string, import("./types").MediaAsset[]> = {
 const MIGRATIONS_BY_PERSON: Record<string, import("./types").PersonEvent[]> = {
   I1: [
     { id: "mig-i1-a", type: "CUSTOM", date: "1920-03-15", place: "Lyon, France", geo: { lat: 45.764, lng: 4.8357 }, description: "Naissance" },
-    { id: "mig-i1-b", type: "CUSTOM", date: "1940-06-01", place: "Marseille, France", geo: { lat: 43.2965, lng: 5.3698 }, description: "Mobilisation" },
-    { id: "mig-i1-c", type: "CUSTOM", date: "1948-04-10", place: "Paris, France", geo: { lat: 48.8566, lng: 2.3522 }, description: "Installation professionnelle" },
+    { id: "mig-i1-b", type: "MIGRATION", date: "1940-06-01", place: "Marseille, France", geo: { lat: 43.2965, lng: 5.3698 }, description: "Mobilisation" },
+    { id: "mig-i1-c", type: "MIGRATION", date: "1948-04-10", place: "Paris, France", geo: { lat: 48.8566, lng: 2.3522 }, description: "Installation professionnelle" },
     { id: "mig-i1-d", type: "CUSTOM", date: "1995-11-22", place: "Nice, France", geo: { lat: 43.7102, lng: 7.262 }, description: "Décès" },
+    { id: "occupation-i1", type: "OCCUPATION", description: "Instituteur" },
   ],
   I3: [
-    { id: "mig-i3-a", type: "CUSTOM", date: "1945-07-02", place: "Lyon, France", geo: { lat: 45.764, lng: 4.8357 } },
-    { id: "mig-i3-b", type: "CUSTOM", date: "1968-05-01", place: "Grenoble, France", geo: { lat: 45.1885, lng: 5.7245 }, description: "Études" },
-    { id: "mig-i3-c", type: "CUSTOM", date: "1975-09-15", place: "Villeurbanne, France", geo: { lat: 45.7712, lng: 4.8902 } },
+    { id: "mig-i3-a", type: "RESIDENCE", date: "1945-07-02", place: "Lyon, France", geo: { lat: 45.764, lng: 4.8357 } },
+    { id: "mig-i3-b", type: "MIGRATION", date: "1968-05-01", place: "Grenoble, France", geo: { lat: 45.1885, lng: 5.7245 }, description: "Études" },
+    { id: "mig-i3-c", type: "RESIDENCE", date: "1975-09-15", place: "Villeurbanne, France", geo: { lat: 45.7712, lng: 4.8902 } },
+    { id: "occupation-i3", type: "OCCUPATION", description: "Ingénieur" },
   ],
   I5: [
-    { id: "mig-i5-a", type: "CUSTOM", date: "1972-04-01", place: "Villeurbanne, France", geo: { lat: 45.7712, lng: 4.8902 } },
-    { id: "mig-i5-b", type: "CUSTOM", date: "1998-06-10", place: "Montréal, Canada", geo: { lat: 45.5017, lng: -73.5673 }, description: "Expatriation" },
-    { id: "mig-i5-c", type: "CUSTOM", date: "2010-01-20", place: "Paris, France", geo: { lat: 48.8566, lng: 2.3522 }, description: "Retour en France" },
+    { id: "mig-i5-a", type: "RESIDENCE", date: "1972-04-01", place: "Villeurbanne, France", geo: { lat: 45.7712, lng: 4.8902 } },
+    { id: "mig-i5-b", type: "MIGRATION", date: "1998-06-10", place: "Montréal, Canada", geo: { lat: 45.5017, lng: -73.5673 }, description: "Expatriation" },
+    { id: "mig-i5-c", type: "MIGRATION", date: "2010-01-20", place: "Paris, France", geo: { lat: 48.8566, lng: 2.3522 }, description: "Retour en France" },
+    { id: "occupation-i5", type: "OCCUPATION", description: "Développeur" },
   ],
 };
+
+export function createMockLocationEvent(personId: string, input: PersonLocationEventInput): PersonEvent {
+  if (!people.some((person) => person.id === personId)) throw new Error("Personne introuvable");
+  const event: PersonEvent = {
+    id: `location-${personId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    type: input.type,
+    date: input.date || undefined,
+    place: input.place,
+    geo: input.geo,
+    geoFailureReason: input.geoFailureReason,
+    description: input.description || undefined,
+  };
+  (MIGRATIONS_BY_PERSON[personId] ??= []).push(event);
+  return event;
+}
+
+export function updateMockLocationEvent(personId: string, eventId: string, input: PersonLocationEventInput): PersonEvent {
+  const events = MIGRATIONS_BY_PERSON[personId];
+  const index = events?.findIndex((event) => event.id === eventId && (event.type === "RESIDENCE" || event.type === "MIGRATION" || event.type === "OCCUPATION")) ?? -1;
+  if (index < 0) throw new Error("Évènement introuvable");
+  const event: PersonEvent = {
+    ...events![index],
+    type: input.type,
+    date: input.date || undefined,
+    place: input.place,
+    geo: input.geo,
+    geoFailureReason: input.geoFailureReason,
+    description: input.description || undefined,
+  };
+  events![index] = event;
+  return event;
+}
+
+export function deleteMockLocationEvent(personId: string, eventId: string): void {
+  const events = MIGRATIONS_BY_PERSON[personId];
+  const index = events?.findIndex((event) => event.id === eventId && (event.type === "RESIDENCE" || event.type === "MIGRATION" || event.type === "OCCUPATION")) ?? -1;
+  if (index < 0) throw new Error("Évènement introuvable");
+  events!.splice(index, 1);
+}
 
 const BIOS: Record<string, string> = {
   I1: "Jean Dupont, ouvrier lyonnais mobilisé en 1940. Il tient une correspondance nourrie avec sa femme durant la guerre. Après-guerre, il s'installe à Paris où il travaille comme contremaître.",
@@ -167,6 +209,7 @@ export function mockPerson(id: string): PersonDetail | null {
   const deathEvt = migrations.find((e) => e.description === "Décès");
   return {
     ...p,
+    photoUrl: p.photoUrl ?? media.find((item) => item.kind === "photo")?.url,
     birthPlace: birthEvt?.place,
     birthGeo: birthEvt?.geo,
     deathPlace: deathEvt?.place,
@@ -261,14 +304,19 @@ export function mockExpand(rootId: string, asc: number, desc: number, mode: "PED
 
 export interface UpdatePersonInput {
   firstName?: string;
+  otherFirstNames?: string;
   lastName?: string;
   sex?: "M" | "F" | "U";
   occupation?: string;
   biography?: string;
   birth?: string;
   birthPlace?: string;
+  birthGeo?: import("./types").GeoPoint;
+  birthGeoFailureReason?: string;
   death?: string;
   deathPlace?: string;
+  deathGeo?: import("./types").GeoPoint;
+  deathGeoFailureReason?: string;
 }
 
 export function updateMockPerson(id: string, input: UpdatePersonInput): PersonDetail {
@@ -277,6 +325,7 @@ export function updateMockPerson(id: string, input: UpdatePersonInput): PersonDe
 
   const existing = people[idx];
   if (input.firstName !== undefined) existing.firstName = input.firstName;
+  if (input.otherFirstNames !== undefined) existing.otherFirstNames = input.otherFirstNames;
   if (input.lastName !== undefined) existing.lastName = input.lastName;
   if (input.sex !== undefined) existing.sex = input.sex;
   if (input.birth !== undefined) existing.birth = input.birth;
@@ -290,22 +339,48 @@ export function updateMockPerson(id: string, input: UpdatePersonInput): PersonDe
   if (input.birthPlace !== undefined) {
     let bEvt = migrations.find((e) => e.description === "Naissance");
     if (!bEvt && input.birthPlace) {
-      bEvt = { id: `mig-${id}-b`, type: "CUSTOM", date: input.birth, place: input.birthPlace, description: "Naissance" };
+      bEvt = {
+        id: `mig-${id}-b`,
+        type: "CUSTOM",
+        date: input.birth,
+        place: input.birthPlace,
+        geo: input.birthGeo,
+        geoFailureReason: input.birthGeoFailureReason,
+        description: "Naissance",
+      };
       migrations.unshift(bEvt);
     } else if (bEvt) {
+      const placeUnchanged = bEvt.place?.trim() === input.birthPlace.trim();
       bEvt.place = input.birthPlace;
       if (input.birth) bEvt.date = input.birth;
+      if (input.birthGeo !== undefined) bEvt.geo = input.birthGeo;
+      else if (!placeUnchanged) bEvt.geo = undefined;
+      if (input.birthGeoFailureReason !== undefined) bEvt.geoFailureReason = input.birthGeoFailureReason;
+      else if (!placeUnchanged) bEvt.geoFailureReason = undefined;
     }
   }
 
   if (input.deathPlace !== undefined) {
     let dEvt = migrations.find((e) => e.description === "Décès");
     if (!dEvt && input.deathPlace) {
-      dEvt = { id: `mig-${id}-d`, type: "CUSTOM", date: input.death, place: input.deathPlace, description: "Décès" };
+      dEvt = {
+        id: `mig-${id}-d`,
+        type: "CUSTOM",
+        date: input.death,
+        place: input.deathPlace,
+        geo: input.deathGeo,
+        geoFailureReason: input.deathGeoFailureReason,
+        description: "Décès",
+      };
       migrations.push(dEvt);
     } else if (dEvt) {
+      const placeUnchanged = dEvt.place?.trim() === input.deathPlace.trim();
       dEvt.place = input.deathPlace;
       if (input.death) dEvt.date = input.death;
+      if (input.deathGeo !== undefined) dEvt.geo = input.deathGeo;
+      else if (!placeUnchanged) dEvt.geo = undefined;
+      if (input.deathGeoFailureReason !== undefined) dEvt.geoFailureReason = input.deathGeoFailureReason;
+      else if (!placeUnchanged) dEvt.geoFailureReason = undefined;
     }
   }
 
@@ -333,6 +408,14 @@ export function uploadMockMedia(id: string, file: File): Promise<import("./types
   }
 
   return Promise.resolve(newMedia);
+}
+
+export function selectMockProfilePhoto(personId: string, mediaId: string): void {
+  const photo = MEDIA_BY_PERSON[personId]?.find((media) => media.id === mediaId && media.kind === "photo");
+  if (!photo) throw new Error("La photo sélectionnée est introuvable");
+  const person = people.find((candidate) => candidate.id === personId);
+  if (!person) throw new Error("Personne introuvable");
+  person.photoUrl = photo.url;
 }
 
 let nextMockPersonId = 100;
@@ -397,11 +480,11 @@ export function deleteMockMedia(personId: string, mediaId: string): Promise<void
   const list = MEDIA_BY_PERSON[personId];
   if (list) {
     const idx = list.findIndex((m) => m.id === mediaId);
+    const removed = idx >= 0 ? list[idx] : undefined;
     if (idx >= 0) list.splice(idx, 1);
     const p = people.find((x) => x.id === personId);
-    if (p) {
-      const nextPhoto = list.find((m) => m.kind === "photo");
-      p.photoUrl = nextPhoto?.url;
+    if (p && removed?.url === p.photoUrl) {
+      p.photoUrl = list.find((m) => m.kind === "photo")?.url;
     }
   }
   return Promise.resolve();

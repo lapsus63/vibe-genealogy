@@ -16,7 +16,9 @@ interface Data {
 function PersonNodeInner({ data, selected }: NodeProps<Data>) {
   const { person, isRoot, hasHiddenParents, hasHiddenChildren, hasHiddenSpouses } = data;
   const navigate = useNavigate();
-  const initials = `${person.firstName[0] ?? ""}${person.lastName[0] ?? ""}`.toUpperCase();
+  const firstName = person.firstName ?? "";
+  const lastName = person.lastName ?? "";
+  const initials = `${firstName[0] ?? ""}${lastName[0] ?? ""}`.toUpperCase();
   const sexRing = person.sex === "M" ? "ring-blue-400/70" : person.sex === "F" ? "ring-pink-400/70" : "ring-muted-foreground/60";
 
   const hasHidden = hasHiddenParents || hasHiddenChildren || hasHiddenSpouses;
@@ -68,7 +70,7 @@ function PersonNodeInner({ data, selected }: NodeProps<Data>) {
 
       {/* Nom / Prénom pleine largeur */}
       <div className="truncate text-center text-[13px] font-semibold leading-tight px-5">
-        {person.firstName} <span className="font-bold">{person.lastName}</span>
+        {firstName} <span className="font-bold">{lastName}</span>
       </div>
 
       {/* Photo centrée */}

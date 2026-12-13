@@ -19,8 +19,8 @@ export function KinshipSection() {
   const sortedPersons = useMemo(
     () =>
       [...persons].sort((x, y) => {
-        const c = x.lastName.localeCompare(y.lastName, "fr");
-        return c !== 0 ? c : x.firstName.localeCompare(y.firstName, "fr");
+        const c = (x.lastName ?? "").localeCompare(y.lastName ?? "", "fr");
+        return c !== 0 ? c : (x.firstName ?? "").localeCompare(y.firstName ?? "", "fr");
       }),
     [persons],
   );

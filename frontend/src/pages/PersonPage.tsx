@@ -3,12 +3,14 @@ import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { deletePersonMedia, fetchPerson, uploadPersonMedia } from "@/lib/genealogy/api";
 import { useTreeStore } from "@/lib/genealogy/store";
+import { chronologicalDateValue } from "@/lib/genealogy/dates";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MigrationMap } from "@/components/tree/MigrationMap";
 import { PersonFamilyEditor, PersonIdentityEditor } from "@/components/tree/PersonEditSections";
 import { PersonSourcesTab } from "@/components/tree/PersonSourcesTab";
+import { PersonLocationEventsEditor } from "@/components/tree/PersonLocationEventsEditor";
 import { ArrowLeft, Target, MapPin, FileText, Play, Camera, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -121,12 +123,12 @@ export default function PersonPage() {
             ) : (
               <ol className="space-y-3">
                 {[...data.events]
-                  .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))
+                  .sort((a, b) => chronologicalDateValue(a.date) - chronologicalDateValue(b.date) || (a.date ?? "").localeCompare(b.date ?? ""))
                   .map((e) => (
                     <li key={e.id} className="flex gap-3 text-sm">
                       <div className="w-20 shrink-0 font-mono text-xs text-muted-foreground">{e.date ?? "?"}</div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-medium">{e.type}</div>
+                        <div className="font-medium">{e.type === "OCCUPATION" ? "Profession" : e.type}</div>
                         {e.place && (
                           <div className="text-xs text-muted-foreground">
                             <MapPin className="inline h-3 w-3 mr-1" />
@@ -224,10 +226,13 @@ export default function PersonPage() {
         </TabsContent>
 
         <TabsContent value="migrations" className="mt-3">
-          <Card className="p-3">
-            <div className="mb-2 text-xs text-muted-foreground">Lieux de vie et migrations, chronologiques.</div>
-            <MigrationMap events={data.events} />
-          </Card>
+          <div className="space-y-3">
+            <PersonLocationEventsEditor person={data} />
+            <Card className="p-3">
+              <div className="mb-2 text-xs text-muted-foreground">Carte des lieux géolocalisés, dans l'ordre chronologique.</div>
+              <MigrationMap events={data.events} />
+            </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="family" className="mt-3 space-y-3">

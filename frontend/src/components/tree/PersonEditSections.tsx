@@ -1,32 +1,39 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { addRelation, fetchAllPersons, removeRelation, updatePerson, uploadPersonMedia } from "@/lib/genealogy/api";
-import type { PersonDetail, Sex } from "@/lib/genealogy/types";
+import { fetchAllPersons, removeRelation, setPersonProfilePhoto, updatePerson, uploadPersonMedia } from "@/lib/genealogy/api";
+import { geocodePlace, type GeocodingResult } from "@/lib/genealogy/geocoding";
+import type { MediaAsset, PersonDetail, Sex } from "@/lib/genealogy/types";
+import { PersonRelationEditor } from "@/components/tree/PersonRelationEditor";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Briefcase, Calendar, Heart, Loader2, MapPin, Plus, Trash2, Upload, User } from "lucide-react";
+import { Calendar, Heart, Loader2, MapPin, Trash2, Upload, User } from "lucide-react";
 
 export function PersonIdentityEditor({ person }: { person: PersonDetail }) {
   const queryClient = useQueryClient();
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [firstName, setFirstName] = useState(person.firstName ?? "");
+  const [otherFirstNames, setOtherFirstNames] = useState(person.otherFirstNames ?? "");
   const [lastName, setLastName] = useState(person.lastName ?? "");
   const [sex, setSex] = useState<Sex>(person.sex ?? "U");
-  const [occupation, setOccupation] = useState(person.occupation ?? "");
   const [biography, setBiography] = useState(person.biography ?? "");
   const [birth, setBirth] = useState(person.birth ?? "");
   const [birthPlace, setBirthPlace] = useState(person.birthPlace ?? "");
   const [death, setDeath] = useState(person.death ?? "");
   const [deathPlace, setDeathPlace] = useState(person.deathPlace ?? "");
-  const [photoPreview, setPhotoPreview] = useState(person.photoUrl ?? null);
+  const [photoPreview, setPhotoPreview] = useState(person.photoUrl ?? person.media.find((media) => media.kind === "photo")?.url ?? null);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isSelectingPhoto, setIsSelectingPhoto] = useState(false);
+
+  useEffect(() => {
+    setPhotoPreview(person.photoUrl ?? person.media.find((media) => media.kind === "photo")?.url ?? null);
+  }, [person.photoUrl, person.media]);
 
   const refreshPerson = () => {
     queryClient.invalidateQueries({ queryKey: ["person", person.id] });
@@ -38,16 +45,28 @@ export function PersonIdentityEditor({ person }: { person: PersonDetail }) {
   const handleSave = async () => {
     setIsSaving(true);
     try {
+      const resolvePlace = (place: string, previousPlace: string | undefined, previousGeo: PersonDetail["birthGeo"]): Promise<GeocodingResult> => {
+        if (!place.trim()) return Promise.resolve({});
+        if (previousGeo && previousPlace?.trim().toLocaleLowerCase() === place.trim().toLocaleLowerCase()) {
+          return Promise.resolve({ geo: previousGeo });
+        }
+        return geocodePlace(place.trim());
+      };
+      const [birthResolution, deathResolution] = await Promise.all([resolvePlace(birthPlace, person.birthPlace, person.birthGeo), resolvePlace(deathPlace, person.deathPlace, person.deathGeo)]);
       await updatePerson(person.id, {
         firstName,
+        otherFirstNames,
         lastName,
         sex,
-        occupation,
         biography,
         birth,
         birthPlace,
+        birthGeo: birthResolution.geo,
+        birthGeoFailureReason: birthResolution.geoFailureReason,
         death,
         deathPlace,
+        deathGeo: deathResolution.geo,
+        deathGeoFailureReason: deathResolution.geoFailureReason,
       });
       refreshPerson();
       toast.success("Informations modifiées avec succès !");
@@ -67,6 +86,7 @@ export function PersonIdentityEditor({ person }: { person: PersonDetail }) {
     setIsUploadingPhoto(true);
     try {
       const asset = await uploadPersonMedia(person.id, file);
+      await setPersonProfilePhoto(person.id, asset.id);
       setPhotoPreview(asset.url);
       refreshPerson();
       toast.success("Photo de profil téléversée avec succès !");
@@ -78,13 +98,31 @@ export function PersonIdentityEditor({ person }: { person: PersonDetail }) {
     }
   };
 
+  const handlePhotoSelection = async (photo: MediaAsset) => {
+    if (photo.url === photoPreview) return;
+    setIsSelectingPhoto(true);
+    try {
+      await setPersonProfilePhoto(person.id, photo.id);
+      setPhotoPreview(photo.url);
+      refreshPerson();
+      toast.success("Photo de profil mise à jour !");
+    } catch (error) {
+      console.error(error);
+      toast.error("Erreur lors du changement de photo de profil.");
+    } finally {
+      setIsSelectingPhoto(false);
+    }
+  };
+
+  const photos = person.media.filter((media) => media.kind === "photo");
+
   return (
     <Card className="space-y-4 p-4">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <User className="h-4 w-4" /> Identité
         </h2>
-        <p className="text-sm text-muted-foreground">Profil, dates et photo de la personne.</p>
+        <p className="text-sm text-muted-foreground">Profil, dates et photo de la personne. Les lieux sont recherchés via OpenStreetMap lors de l’enregistrement.</p>
       </div>
 
       <div className="space-y-4">
@@ -97,15 +135,36 @@ export function PersonIdentityEditor({ person }: { person: PersonDetail }) {
           </div>
           <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
           <div className="space-y-1">
-            <Button type="button" variant="outline" size="sm" disabled={isUploadingPhoto} onClick={() => photoInputRef.current?.click()}>
+            <Button type="button" variant="outline" size="sm" disabled={isUploadingPhoto || isSelectingPhoto} onClick={() => photoInputRef.current?.click()}>
               {isUploadingPhoto ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Upload className="mr-1.5 h-4 w-4" />}
               {photoPreview ? "Changer la photo" : "Téléverser une photo"}
             </Button>
             <p className="text-[11px] text-muted-foreground">Formats acceptés : PNG, JPG, WebP (max 10 Mo)</p>
           </div>
+          {photos.length > 0 && (
+            <div className="w-full space-y-2">
+              <p className="text-xs font-medium">Ou choisir dans les médias</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {photos.map((photo) => (
+                  <Button
+                    key={photo.id}
+                    type="button"
+                    variant="ghost"
+                    className={`h-16 w-16 overflow-hidden rounded-lg p-0 ${photo.url === photoPreview ? "ring-2 ring-primary ring-offset-2" : ""}`}
+                    aria-label={`Choisir ${photo.caption || "cette photo"} comme photo de profil`}
+                    aria-pressed={photo.url === photoPreview}
+                    disabled={isUploadingPhoto || isSelectingPhoto}
+                    onClick={() => void handlePhotoSelection(photo)}
+                  >
+                    <img className="h-full w-full object-cover" src={photo.url} alt={photo.caption || "Photo existante"} />
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3">
           <div className="space-y-1">
             <Label htmlFor="person-first-name">Prénom</Label>
             <Input id="person-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} placeholder="Jean" />
@@ -113,6 +172,10 @@ export function PersonIdentityEditor({ person }: { person: PersonDetail }) {
           <div className="space-y-1">
             <Label htmlFor="person-last-name">Nom de famille</Label>
             <Input id="person-last-name" value={lastName} onChange={(event) => setLastName(event.target.value)} placeholder="Dupont" />
+          </div>
+          <div className="space-y-1 sm:col-span-2">
+            <Label htmlFor="person-other-first-names">Autres prénoms</Label>
+            <Input id="person-other-first-names" value={otherFirstNames} onChange={(event) => setOtherFirstNames(event.target.value)} placeholder="Marie, Anne" />
           </div>
         </div>
 
@@ -129,13 +192,6 @@ export function PersonIdentityEditor({ person }: { person: PersonDetail }) {
                 <SelectItem value="U">Inconnu / Autre</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="person-occupation">Profession / Métier</Label>
-            <div className="relative">
-              <Briefcase className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input id="person-occupation" className="pl-9" value={occupation} onChange={(event) => setOccupation(event.target.value)} placeholder="Ingénieur, Institutrice..." />
-            </div>
           </div>
         </div>
 
@@ -186,9 +242,9 @@ export function PersonIdentityEditor({ person }: { person: PersonDetail }) {
       </div>
 
       <div className="flex justify-end border-t pt-3">
-        <Button type="button" size="sm" disabled={isSaving || isUploadingPhoto} onClick={handleSave}>
+        <Button type="button" size="sm" disabled={isSaving || isUploadingPhoto || isSelectingPhoto} onClick={handleSave}>
           {isSaving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-          Enregistrer
+          {isSaving ? "Enregistrement…" : "Enregistrer"}
         </Button>
       </div>
     </Card>
@@ -199,8 +255,6 @@ type RelationType = "parent" | "spouse" | "child";
 
 export function PersonFamilyEditor({ person }: { person: PersonDetail }) {
   const queryClient = useQueryClient();
-  const [addRelType, setAddRelType] = useState<RelationType>("parent");
-  const [selectedPersonId, setSelectedPersonId] = useState("");
   const { data: allPersons = [] } = useQuery({ queryKey: ["all-persons"], queryFn: fetchAllPersons });
 
   const refreshRelations = () => {
@@ -210,16 +264,6 @@ export function PersonFamilyEditor({ person }: { person: PersonDetail }) {
     queryClient.invalidateQueries({ queryKey: ["all-persons"] });
   };
 
-  const addMutation = useMutation({
-    mutationFn: () => addRelation(addRelType, person.id, selectedPersonId),
-    onSuccess: () => {
-      setSelectedPersonId("");
-      refreshRelations();
-      toast.success("Relation ajoutée avec succès !");
-    },
-    onError: (error: Error) => toast.error(error.message || "Erreur lors de l'ajout de la relation."),
-  });
-
   const removeMutation = useMutation({
     mutationFn: ({ type, id }: { type: RelationType; id: string }) => removeRelation(type, person.id, id),
     onSuccess: () => {
@@ -228,10 +272,6 @@ export function PersonFamilyEditor({ person }: { person: PersonDetail }) {
     },
     onError: (error: Error) => toast.error(error.message || "Erreur lors de la suppression de la relation."),
   });
-
-  const availablePersons = allPersons.filter(
-    (candidate) => candidate.id !== person.id && !person.parents.includes(candidate.id) && !person.spouses.includes(candidate.id) && !person.children.includes(candidate.id),
-  );
 
   const relations: { title: string; type: RelationType; ids: string[]; icon?: React.ReactNode }[] = [
     { title: "Parents", type: "parent", ids: person.parents },
@@ -244,36 +284,9 @@ export function PersonFamilyEditor({ person }: { person: PersonDetail }) {
       <Card className="space-y-3 p-4">
         <div>
           <h2 className="font-semibold">Ajouter une relation familiale</h2>
-          <p className="text-sm text-muted-foreground">Associez cette personne à un membre existant de l’arbre.</p>
+          <p className="text-sm text-muted-foreground">Associez cette personne à un membre existant ou créez-le.</p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Select value={addRelType} onValueChange={(value) => setAddRelType(value as RelationType)}>
-            <SelectTrigger className="w-full sm:w-[150px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="parent">Parent</SelectItem>
-              <SelectItem value="spouse">Conjoint(e)</SelectItem>
-              <SelectItem value="child">Enfant</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={selectedPersonId} onValueChange={setSelectedPersonId}>
-            <SelectTrigger className="flex-1">
-              <SelectValue placeholder="Choisir une personne de l'arbre..." />
-            </SelectTrigger>
-            <SelectContent>
-              {availablePersons.map((candidate) => (
-                <SelectItem key={candidate.id} value={candidate.id}>
-                  {candidate.firstName} {candidate.lastName} {candidate.birth ? `(${candidate.birth})` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button type="button" size="sm" disabled={!selectedPersonId || addMutation.isPending} onClick={() => addMutation.mutate()}>
-            {addMutation.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}
-            Ajouter
-          </Button>
-        </div>
+        <PersonRelationEditor person={person} allPersons={allPersons} onRelationsChanged={refreshRelations} />
       </Card>
 
       {relations.map(({ title, type, ids, icon }) => (

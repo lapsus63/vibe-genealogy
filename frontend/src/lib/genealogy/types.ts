@@ -5,6 +5,7 @@ export type Sex = "M" | "F" | "U";
 export interface PersonSummary {
   id: string;
   firstName: string;
+  otherFirstNames?: string;
   lastName: string;
   sex: Sex;
   birth?: string; // YYYY or approximate ("abt 1850")
@@ -15,8 +16,10 @@ export interface PersonSummary {
 export interface PersonDetail extends PersonSummary {
   birthPlace?: string;
   birthGeo?: GeoPoint;
+  birthGeoFailureReason?: string;
   deathPlace?: string;
   deathGeo?: GeoPoint;
+  deathGeoFailureReason?: string;
   occupation?: string;
   biography?: string;
   events: PersonEvent[];
@@ -28,8 +31,10 @@ export interface PersonDetail extends PersonSummary {
   children: string[];
 }
 
-export type EventType =
-  "BIRTH" | "DEATH" | "MARRIAGE" | "DIVORCE" | "BAPTISM" | "BURIAL" | "CUSTOM";
+export type EventType = "BIRTH" | "DEATH" | "MARRIAGE" | "DIVORCE" | "BAPTISM" | "BURIAL" | "RESIDENCE" | "MIGRATION" | "OCCUPATION" | "CUSTOM";
+
+export type LocationEventType = "RESIDENCE" | "MIGRATION";
+export type EditablePersonEventType = LocationEventType | "OCCUPATION";
 
 export interface GeoPoint {
   lat: number;
@@ -42,8 +47,18 @@ export interface PersonEvent {
   date?: string;
   place?: string;
   geo?: GeoPoint;
+  geoFailureReason?: string;
   description?: string;
   citationIds?: string[];
+}
+
+export interface PersonLocationEventInput {
+  type: EditablePersonEventType;
+  date?: string;
+  place?: string;
+  geo?: GeoPoint;
+  geoFailureReason?: string;
+  description?: string;
 }
 
 export interface Source {

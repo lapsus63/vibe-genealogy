@@ -16,6 +16,7 @@ interface TreeState {
   layoutAlgo: LayoutAlgo;
   setRoot: (id: string) => void;
   setInitialRoot: (id: string) => void;
+  setInitialRootId: (id: string) => void;
   setAsc: (n: number) => void;
   setDesc: (n: number) => void;
   setMode: (m: TreeViewMode) => void;
@@ -34,11 +35,11 @@ export const useTreeStore = create<TreeState>((set) => ({
   layoutAlgo: "DAGRE",
   setRoot: (id) => set({ rootId: id }),
   setInitialRoot: (id) => set({ rootId: id, initialRootId: id }),
+  setInitialRootId: (id) => set({ initialRootId: id }),
   setAsc: (n) => set({ ascendants: Math.max(0, Math.min(8, n)) }),
   setDesc: (n) => set({ descendants: Math.max(0, Math.min(8, n)) }),
   setMode: (m) => set({ mode: m }),
   toggleRecenterOnClick: () => set((s) => ({ recenterOnClick: !s.recenterOnClick })),
   setLayoutAlgo: (a) => set({ layoutAlgo: a }),
-  resetView: () =>
-    set((s) => ({ rootId: s.initialRootId, ascendants: 8, descendants: 8, mode: "MIXED" })),
+  resetView: () => set((s) => ({ rootId: s.initialRootId, ascendants: 8, descendants: 8, mode: "MIXED" })),
 }));

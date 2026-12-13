@@ -1,14 +1,5 @@
 import dagre from "dagre";
-import {
-  forceSimulation,
-  forceLink,
-  forceManyBody,
-  forceCenter,
-  forceCollide,
-  forceX,
-  forceY,
-  type SimulationNodeDatum,
-} from "d3-force";
+import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide, forceX, forceY, type SimulationNodeDatum } from "d3-force";
 import { MarkerType, type Edge, type Node } from "reactflow";
 import type { TreeGraph, TreeViewMode } from "./types";
 import type { LayoutAlgo } from "./store";
@@ -89,10 +80,7 @@ function computeGenerations(graph: TreeGraph): Map<string, number> {
  * After a layout, place spouses side-by-side by nudging the less-connected
  * partner next to the more-connected one. Also equalises their Y.
  */
-function pinSpousesSideBySide(
-  graph: TreeGraph,
-  positions: Map<string, Positioned>,
-): void {
+function pinSpousesSideBySide(graph: TreeGraph, positions: Map<string, Positioned>): void {
   const degree = new Map<string, number>();
   for (const n of graph.nodes) degree.set(n.id, 0);
   for (const e of graph.edges) {
@@ -106,9 +94,7 @@ function pinSpousesSideBySide(
     const a = positions.get(e.source);
     const b = positions.get(e.target);
     if (!a || !b) continue;
-    const [anchor, mover] = (degree.get(e.source) ?? 0) >= (degree.get(e.target) ?? 0)
-      ? [a, b]
-      : [b, a];
+    const [anchor, mover] = (degree.get(e.source) ?? 0) >= (degree.get(e.target) ?? 0) ? [a, b] : [b, a];
     mover.y = anchor.y;
     mover.x = anchor.x + (mover.x >= anchor.x ? gap : -gap);
   }
@@ -181,10 +167,7 @@ interface SimNode extends SimulationNodeDatum {
   fy?: number | null;
 }
 
-function layoutForce(
-  graph: TreeGraph,
-  variant: "FORCE" | "FRUCHTERMAN",
-): Map<string, Positioned> {
+function layoutForce(graph: TreeGraph, variant: "FORCE" | "FRUCHTERMAN"): Map<string, Positioned> {
   const generations = computeGenerations(graph);
   const rowH = Math.max(180, NODE_H + 110);
   const nodes: SimNode[] = graph.nodes.map((n, i) => ({
@@ -214,7 +197,12 @@ function layoutForce(
         .strength((l) => ((l as { isSpouse: boolean }).isSpouse ? 1 : 0.35)),
     )
     .force("charge", forceManyBody().strength(charge).distanceMax(1200))
-    .force("collide", forceCollide(NODE_W * 0.75).strength(1).iterations(4))
+    .force(
+      "collide",
+      forceCollide(NODE_W * 0.75)
+        .strength(1)
+        .iterations(4),
+    )
     .force("center", forceCenter(0, 0))
     .force("x", forceX(0).strength(0.02))
     .force("y", forceY((d) => (d as SimNode).fy ?? 0).strength(1))
@@ -242,9 +230,7 @@ function layoutRadial(graph: TreeGraph): Map<string, Positioned> {
   for (const [gen, ids] of buckets) {
     const count = ids.length;
     if (gen === 0) {
-      ids.forEach((id, i) =>
-        out.set(id, { id, x: (i - (count - 1) / 2) * (NODE_W + 40), y: 0 }),
-      );
+      ids.forEach((id, i) => out.set(id, { id, x: (i - (count - 1) / 2) * (NODE_W + 40), y: 0 }));
       continue;
     }
     // Ensure ring radius is large enough to space nodes without overlap.
@@ -267,12 +253,7 @@ function layoutRadial(graph: TreeGraph): Map<string, Positioned> {
 // Public entry point
 // ---------------------------------------------------------------------------
 
-export function layoutGraph(
-  graph: TreeGraph,
-  mode: TreeViewMode,
-  hidden?: Record<string, HiddenInfo>,
-  algo: LayoutAlgo = "DAGRE",
-): LaidOut {
+export function layoutGraph(graph: TreeGraph, mode: TreeViewMode, hidden?: Record<string, HiddenInfo>, algo: LayoutAlgo = "DAGRE"): LaidOut {
   let positions: Map<string, Positioned>;
   switch (algo) {
     case "FORCE":

@@ -1,6 +1,6 @@
 // Thin API client for the Spring Boot backend, with mock fallback so the preview stays interactive when in demo mode.
 
-import type { ExpandParams, PersonDetail, TreeGraph, MediaAsset, Source, Citation } from "./types";
+import type { ExpandParams, PersonDetail, TreeGraph, MediaAsset, Source, Citation, GeoPoint, PersonEvent, PersonLocationEventInput } from "./types";
 
 const getApiBaseUrl = (): string => {
   const envUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
@@ -167,7 +167,9 @@ export interface AdvancedSearchQuery {
 function personMatches(p: PersonDetail, f: AdvancedSearchQuery): boolean {
   const q = (f.q ?? "").trim().toLowerCase();
   if (q) {
-    const hay = [p.firstName, p.lastName, p.biography, p.occupation, p.birthPlace, p.deathPlace, ...(p.events?.map((e) => `${e.place ?? ""} ${e.description ?? ""}`) ?? [])].join(" ").toLowerCase();
+    const hay = [p.firstName, p.otherFirstNames, p.lastName, p.biography, p.occupation, p.birthPlace, p.deathPlace, ...(p.events?.map((e) => `${e.place ?? ""} ${e.description ?? ""}`) ?? [])]
+      .join(" ")
+      .toLowerCase();
     if (!hay.includes(q)) return false;
   }
   const place = (f.place ?? "").trim().toLowerCase();
@@ -266,14 +268,19 @@ export async function reloadTree(): Promise<ReloadResult> {
 
 export interface UpdatePersonPayload {
   firstName?: string;
+  otherFirstNames?: string;
   lastName?: string;
   sex?: "M" | "F" | "U";
   biography?: string;
   occupation?: string;
   birth?: string;
   birthPlace?: string;
+  birthGeo?: GeoPoint;
+  birthGeoFailureReason?: string;
   death?: string;
   deathPlace?: string;
+  deathGeo?: GeoPoint;
+  deathGeoFailureReason?: string;
 }
 
 export async function updatePerson(id: string, payload: UpdatePersonPayload): Promise<PersonDetail> {
@@ -286,6 +293,36 @@ export async function updatePerson(id: string, payload: UpdatePersonPayload): Pr
     body: JSON.stringify(payload),
   });
   return fixMediaUrls(person);
+}
+
+export async function createPersonLocationEvent(personId: string, payload: PersonLocationEventInput): Promise<PersonEvent> {
+  if (isDemoMode()) {
+    const { createMockLocationEvent } = await import("./mock-data");
+    return createMockLocationEvent(personId, payload);
+  }
+  return request<PersonEvent>(`/api/persons/${encodeURIComponent(personId)}/events`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updatePersonLocationEvent(personId: string, eventId: string, payload: PersonLocationEventInput): Promise<PersonEvent> {
+  if (isDemoMode()) {
+    const { updateMockLocationEvent } = await import("./mock-data");
+    return updateMockLocationEvent(personId, eventId, payload);
+  }
+  return request<PersonEvent>(`/api/persons/${encodeURIComponent(personId)}/events/${encodeURIComponent(eventId)}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deletePersonLocationEvent(personId: string, eventId: string): Promise<void> {
+  if (isDemoMode()) {
+    const { deleteMockLocationEvent } = await import("./mock-data");
+    return deleteMockLocationEvent(personId, eventId);
+  }
+  await request(`/api/persons/${encodeURIComponent(personId)}/events/${encodeURIComponent(eventId)}`, { method: "DELETE" });
 }
 
 export async function uploadPersonMedia(id: string, file: File): Promise<MediaAsset> {
@@ -308,6 +345,16 @@ export async function uploadPersonMedia(id: string, file: File): Promise<MediaAs
   return asset;
 }
 
+export async function setPersonProfilePhoto(personId: string, mediaId: string): Promise<void> {
+  if (isDemoMode()) {
+    const { selectMockProfilePhoto } = await import("./mock-data");
+    return selectMockProfilePhoto(personId, mediaId);
+  }
+  await request(`/api/persons/${encodeURIComponent(personId)}/profile-photo/${encodeURIComponent(mediaId)}`, {
+    method: "PUT",
+  });
+}
+
 export type PersonRelationType = "parent" | "spouse" | "child";
 
 export interface CreatePersonPayload {
@@ -320,13 +367,13 @@ export interface CreatePersonPayload {
 
 export async function createPerson(data: CreatePersonPayload): Promise<PersonDetail> {
   if (isDemoMode()) {
+    const { addMockRelation, createMockPerson, mockGraph } = await import("./mock-data");
     if (mockGraph.nodes.length > 0 && (!data.relationType || !data.relatedPersonId)) {
       throw new Error("Une relation avec une personne existante est obligatoire");
     }
     if (data.relatedPersonId && !mockGraph.nodes.some((person) => person.id === data.relatedPersonId)) {
       throw new Error("Personne liée introuvable");
     }
-    const { addMockRelation, createMockPerson } = await import("./mock-data");
     const person = createMockPerson(data.firstName, data.lastName, data.sex);
     if (data.relationType && data.relatedPersonId) addMockRelation(data.relationType, person.id, data.relatedPersonId);
     return person;

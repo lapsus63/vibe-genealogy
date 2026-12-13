@@ -76,11 +76,7 @@ export default function ImportExportPage() {
         <p className="text-sm text-muted-foreground">
           Recharge la mémoire de l'arbre actif à partir du fichier source <code>tree.yml</code> présent sur le serveur.
         </p>
-        <Button
-          variant="outline"
-          disabled={isDemoMode() || loading || reloading || exporting !== null}
-          onClick={() => void handleReload()}
-        >
+        <Button variant="outline" disabled={isDemoMode() || loading || reloading || exporting !== null} onClick={() => void handleReload()}>
           {reloading ? "Rechargement…" : "Recharger l'arbre actif"}
         </Button>
       </Card>
@@ -91,16 +87,9 @@ export default function ImportExportPage() {
           <h2 className="font-semibold">Importer un fichier</h2>
         </div>
         <p className="text-sm text-muted-foreground">
-          Formats acceptés : <b>.yml</b> (source de vérité), <b>.ged</b> (GEDCOM 5.5.1),{" "}
-          <b>.json</b>, <b>.gefx</b>.
+          Formats acceptés : <b>.yml</b> (source de vérité), <b>.ged</b> (GEDCOM 5.5.1), <b>.json</b>, <b>.gefx</b>.
         </p>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".yml,.yaml,.ged,.gefx,.json,.xml"
-          className="hidden"
-          onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
-        />
+        <input ref={inputRef} type="file" accept=".yml,.yaml,.ged,.gefx,.json,.xml" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} />
         <Button onClick={() => inputRef.current?.click()} disabled={loading || reloading || exporting !== null}>
           {loading ? "Import…" : "Choisir un fichier"}
         </Button>
@@ -113,12 +102,7 @@ export default function ImportExportPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {EXPORT_FORMATS.map((fmt) => (
-            <Button
-              key={fmt}
-              variant="outline"
-              disabled={isDemoMode() || loading || reloading || exporting !== null}
-              onClick={() => handleExport(fmt)}
-            >
+            <Button key={fmt} variant="outline" disabled={isDemoMode() || loading || reloading || exporting !== null} onClick={() => handleExport(fmt)}>
               {exporting === fmt ? "…" : fmt.toUpperCase()}
             </Button>
           ))}
@@ -127,4 +111,3 @@ export default function ImportExportPage() {
     </div>
   );
 }
-

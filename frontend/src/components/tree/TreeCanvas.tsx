@@ -25,7 +25,7 @@ function TreeCanvasInner({
   selectedPersonIds?: string[];
   onTogglePersonSelection?: (id: string) => void;
 }) {
-  const { rootId, ascendants, descendants, mode, layoutAlgo, recenterOnClick, resetView, setInitialRoot } = useTreeStore();
+  const { rootId, ascendants, descendants, mode, layoutAlgo, recenterOnClick, setInitialRootId } = useTreeStore();
   const rf = useReactFlow();
   const touch = useMemo(isTouchDevice, []);
   const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
@@ -35,8 +35,8 @@ function TreeCanvasInner({
   const { data: full } = useQuery({ queryKey: ["tree-root", getActiveTreeId()], queryFn: fetchTreeRoot });
 
   useEffect(() => {
-    if (full?.rootId) setInitialRoot(full.rootId);
-  }, [full?.rootId, setInitialRoot]);
+    if (full?.rootId) setInitialRootId(full.rootId);
+  }, [full?.rootId, setInitialRootId]);
 
   const queryRoot = !isDemoMode() && full?.rootId && rootId === "I5" ? full.rootId : rootId;
 
@@ -172,11 +172,6 @@ function TreeCanvasInner({
     }
   }, []);
 
-  const handlePaneClick = useCallback(() => {
-    resetView();
-    setUnlockedIds(new Set());
-  }, [resetView]);
-
   if (error) {
     return <div className="grid h-full place-items-center text-sm text-destructive">Erreur de chargement de l'arbre.</div>;
   }
@@ -197,7 +192,6 @@ function TreeCanvasInner({
         edges={laid.edges}
         nodeTypes={nodeTypes}
         onNodeClick={handleClick}
-        onPaneClick={handlePaneClick}
         nodesDraggable
         nodesConnectable={false}
         elementsSelectable
@@ -212,14 +206,9 @@ function TreeCanvasInner({
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={24} size={1} />
-        <Controls showInteractive={false} className="!bottom-4 !left-4" />
+        <Controls showInteractive={false} className="!bottom-16 sm:!bottom-4 !left-4" />
         <MiniMap pannable zoomable className="!hidden md:!block" />
       </ReactFlow>
-      {touch && (
-        <div className="absolute bottom-4 right-4 z-20 max-w-[220px] rounded-md bg-card/90 backdrop-blur border px-2 py-1 text-[10px] text-muted-foreground shadow">
-          Appui long sur un nœud pour le déplacer • touchez le vide pour tout réafficher
-        </div>
-      )}
     </div>
   );
 }

@@ -1,15 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  addCitation,
-  createSource,
-  deleteCitation,
-  deleteSource,
-  updateCitation,
-  updateSource,
-  type CitationPayload,
-  type SourcePayload,
-} from "@/lib/genealogy/api";
+import { addCitation, createSource, deleteCitation, deleteSource, updateCitation, updateSource, type CitationPayload, type SourcePayload } from "@/lib/genealogy/api";
 import type { Citation, Source } from "@/lib/genealogy/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -45,9 +36,7 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
 
   const [citationFormOpen, setCitationFormOpen] = useState(false);
   const [editingCitationId, setEditingCitationId] = useState<string | null>(null);
-  const [citationForm, setCitationForm] = useState<CitationPayload>(() =>
-    emptyCitationForm(sources[0]?.id ?? "")
-  );
+  const [citationForm, setCitationForm] = useState<CitationPayload>(() => emptyCitationForm(sources[0]?.id ?? ""));
 
   const [sourceFormOpen, setSourceFormOpen] = useState(false);
   const [editingSourceId, setEditingSourceId] = useState<string | null>(null);
@@ -58,10 +47,7 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
   };
 
   const saveCitationMut = useMutation({
-    mutationFn: () =>
-      editingCitationId
-        ? updateCitation(personId, editingCitationId, citationForm)
-        : addCitation(personId, citationForm),
+    mutationFn: () => (editingCitationId ? updateCitation(personId, editingCitationId, citationForm) : addCitation(personId, citationForm)),
     onSuccess: () => {
       toast.success(editingCitationId ? "Citation mise à jour" : "Citation ajoutée");
       setCitationFormOpen(false);
@@ -81,10 +67,7 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
   });
 
   const saveSourceMut = useMutation({
-    mutationFn: () =>
-      editingSourceId
-        ? updateSource(editingSourceId, sourceForm)
-        : createSource(sourceForm),
+    mutationFn: () => (editingSourceId ? updateSource(editingSourceId, sourceForm) : createSource(sourceForm)),
     onSuccess: (saved) => {
       toast.success(editingSourceId ? "Source mise à jour" : "Source créée");
       setSourceFormOpen(false);
@@ -155,15 +138,8 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
         {citationFormOpen && (
           <Card className="p-4 space-y-3 border-primary/40">
             <div className="flex items-center justify-between">
-              <div className="text-sm font-semibold">
-                {editingCitationId ? "Modifier la citation" : "Nouvelle citation"}
-              </div>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                onClick={() => setCitationFormOpen(false)}
-              >
+              <div className="text-sm font-semibold">{editingCitationId ? "Modifier la citation" : "Nouvelle citation"}</div>
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setCitationFormOpen(false)}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -210,33 +186,17 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="cit-page">Page / Référence</Label>
-                  <Input
-                    id="cit-page"
-                    placeholder="ex. f°42, acte n°12"
-                    value={citationForm.page ?? ""}
-                    onChange={(e) => setCitationForm({ ...citationForm, page: e.target.value })}
-                  />
+                  <Input id="cit-page" placeholder="ex. f°42, acte n°12" value={citationForm.page ?? ""} onChange={(e) => setCitationForm({ ...citationForm, page: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="cit-scan">URL du scan (optionnel)</Label>
-                  <Input
-                    id="cit-scan"
-                    placeholder="https://..."
-                    value={citationForm.scanUrl ?? ""}
-                    onChange={(e) => setCitationForm({ ...citationForm, scanUrl: e.target.value })}
-                  />
+                  <Input id="cit-scan" placeholder="https://..." value={citationForm.scanUrl ?? ""} onChange={(e) => setCitationForm({ ...citationForm, scanUrl: e.target.value })} />
                 </div>
               </div>
 
               <div className="space-y-1">
                 <Label htmlFor="cit-note">Note / Transcription</Label>
-                <Textarea
-                  id="cit-note"
-                  rows={2}
-                  placeholder="Extrait, commentaire..."
-                  value={citationForm.note ?? ""}
-                  onChange={(e) => setCitationForm({ ...citationForm, note: e.target.value })}
-                />
+                <Textarea id="cit-note" rows={2} placeholder="Extrait, commentaire..." value={citationForm.note ?? ""} onChange={(e) => setCitationForm({ ...citationForm, note: e.target.value })} />
               </div>
 
               <div className="flex justify-end gap-2">
@@ -252,9 +212,7 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
         )}
 
         {citations.length === 0 ? (
-          <Card className="p-6 text-sm text-muted-foreground text-center">
-            Aucune citation attachée à cette personne.
-          </Card>
+          <Card className="p-6 text-sm text-muted-foreground text-center">Aucune citation attachée à cette personne.</Card>
         ) : (
           citations.map((c) => {
             const src = sources.find((s) => s.id === c.sourceId);
@@ -263,33 +221,17 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold text-sm">{src?.title ?? "Source inconnue"}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {[src?.author, src?.repository].filter(Boolean).join(" · ")}
-                    </div>
-                    {c.page && (
-                      <div className="text-xs text-muted-foreground mt-0.5">Réf. {c.page}</div>
-                    )}
+                    <div className="text-xs text-muted-foreground">{[src?.author, src?.repository].filter(Boolean).join(" · ")}</div>
+                    {c.page && <div className="text-xs text-muted-foreground mt-0.5">Réf. {c.page}</div>}
                     {c.note && <div className="text-sm mt-2 whitespace-pre-wrap">{c.note}</div>}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     {src?.url && (
-                      <a
-                        href={src.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-1.5 text-primary hover:bg-muted rounded"
-                        title="Ouvrir la source en ligne"
-                      >
+                      <a href={src.url} target="_blank" rel="noreferrer" className="p-1.5 text-primary hover:bg-muted rounded" title="Ouvrir la source en ligne">
                         <ExternalLink className="h-4 w-4" />
                       </a>
                     )}
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7"
-                      title="Modifier la citation"
-                      onClick={() => openEditCitation(c)}
-                    >
+                    <Button size="icon" variant="ghost" className="h-7 w-7" title="Modifier la citation" onClick={() => openEditCitation(c)}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                     <Button
@@ -305,17 +247,8 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
                   </div>
                 </div>
                 {c.scanUrl && (
-                  <a
-                    href={c.scanUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block overflow-hidden rounded-md border bg-muted"
-                  >
-                    <img
-                      src={c.scanUrl}
-                      alt={`Scan — ${src?.title ?? ""}`}
-                      className="h-40 w-full object-cover"
-                    />
+                  <a href={c.scanUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border bg-muted">
+                    <img src={c.scanUrl} alt={`Scan — ${src?.title ?? ""}`} className="h-40 w-full object-cover" />
                   </a>
                 )}
               </Card>
@@ -336,15 +269,8 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
         {sourceFormOpen && (
           <Card className="p-4 space-y-3 border-primary/40">
             <div className="flex items-center justify-between">
-              <div className="text-sm font-semibold">
-                {editingSourceId ? "Modifier la source" : "Nouvelle source"}
-              </div>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                onClick={() => setSourceFormOpen(false)}
-              >
+              <div className="text-sm font-semibold">{editingSourceId ? "Modifier la source" : "Nouvelle source"}</div>
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setSourceFormOpen(false)}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -374,40 +300,22 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="src-author">Auteur</Label>
-                  <Input
-                    id="src-author"
-                    value={sourceForm.author ?? ""}
-                    onChange={(e) => setSourceForm({ ...sourceForm, author: e.target.value })}
-                  />
+                  <Input id="src-author" value={sourceForm.author ?? ""} onChange={(e) => setSourceForm({ ...sourceForm, author: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="src-repo">Dépôt / Archives</Label>
-                  <Input
-                    id="src-repo"
-                    placeholder="ex. Archives départementales"
-                    value={sourceForm.repository ?? ""}
-                    onChange={(e) => setSourceForm({ ...sourceForm, repository: e.target.value })}
-                  />
+                  <Input id="src-repo" placeholder="ex. Archives départementales" value={sourceForm.repository ?? ""} onChange={(e) => setSourceForm({ ...sourceForm, repository: e.target.value })} />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="src-pub">Publication / Année</Label>
-                  <Input
-                    id="src-pub"
-                    value={sourceForm.publication ?? ""}
-                    onChange={(e) => setSourceForm({ ...sourceForm, publication: e.target.value })}
-                  />
+                  <Input id="src-pub" value={sourceForm.publication ?? ""} onChange={(e) => setSourceForm({ ...sourceForm, publication: e.target.value })} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="src-url">URL (optionnel)</Label>
-                  <Input
-                    id="src-url"
-                    placeholder="https://..."
-                    value={sourceForm.url ?? ""}
-                    onChange={(e) => setSourceForm({ ...sourceForm, url: e.target.value })}
-                  />
+                  <Input id="src-url" placeholder="https://..." value={sourceForm.url ?? ""} onChange={(e) => setSourceForm({ ...sourceForm, url: e.target.value })} />
                 </div>
               </div>
 
@@ -424,38 +332,22 @@ export function PersonSourcesTab({ personId, citations, sources }: PersonSources
         )}
 
         {sources.length === 0 ? (
-          <Card className="p-4 text-xs text-muted-foreground text-center">
-            Aucune source enregistrée dans cet arbre.
-          </Card>
+          <Card className="p-4 text-xs text-muted-foreground text-center">Aucune source enregistrée dans cet arbre.</Card>
         ) : (
           <div className="space-y-2">
             {sources.map((s) => (
               <Card key={s.id} className="p-3 flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-sm truncate">{s.title}</div>
-                  <div className="text-xs text-muted-foreground truncate">
-                    {[s.author, s.repository, s.publication].filter(Boolean).join(" · ") || "—"}
-                  </div>
+                  <div className="text-xs text-muted-foreground truncate">{[s.author, s.repository, s.publication].filter(Boolean).join(" · ") || "—"}</div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   {s.url && (
-                    <a
-                      href={s.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="p-1.5 text-primary hover:bg-muted rounded"
-                      title="Ouvrir la source"
-                    >
+                    <a href={s.url} target="_blank" rel="noreferrer" className="p-1.5 text-primary hover:bg-muted rounded" title="Ouvrir la source">
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7"
-                    title="Modifier la source"
-                    onClick={() => openEditSource(s)}
-                  >
+                  <Button size="icon" variant="ghost" className="h-7 w-7" title="Modifier la source" onClick={() => openEditSource(s)}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
                   <Button
