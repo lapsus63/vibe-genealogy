@@ -3,7 +3,10 @@ package com.family.tree;
 import com.family.tree.application.GenealogyService;
 import com.family.tree.application.TreeContext;
 import com.family.tree.domain.model.Genealogy;
+import com.family.tree.domain.model.EventType;
+import com.family.tree.domain.model.GeoPoint;
 import com.family.tree.domain.model.Person;
+import com.family.tree.domain.model.PersonEvent;
 import com.family.tree.domain.model.Sex;
 import com.family.tree.domain.model.Union;
 import com.family.tree.domain.port.out.TreeRepository;
@@ -80,5 +83,91 @@ class GenealogyServiceTest {
                 .orElseThrow();
         assertTrue(parentUnion.spouseB() == null);
         assertEquals(java.util.List.of("A"), genealogy.parentsOf(created.id()));
+    }
+
+    @Test
+    void personOtherFirstNamesCanBeUpdated() {
+        service.update("A", null, "Marie Anne", null, null, null, null, null, null, null, null);
+
+        assertEquals("Marie Anne", genealogy.person("A").otherFirstNames());
+    }
+
+    @Test
+    void personLocationEventsCanBeCreatedUpdatedAndDeleted() {
+        PersonEvent created = service.createEvent(
+                "A", EventType.RESIDENCE, "1945", "Lyon", new GeoPoint(45.764, 4.8357), "Installation"
+        );
+
+        assertEquals("Lyon", created.place());
+        assertEquals(1945, created.date().year());
+        assertEquals(new GeoPoint(45.764, 4.8357), created.geo());
+
+        PersonEvent updated = service.updateEvent(
+                "A", created.id(), EventType.MIGRATION, "1950", "Paris", new GeoPoint(48.8566, 2.3522), "Déménagement"
+        );
+        assertEquals(created.id(), updated.id());
+        assertEquals(EventType.MIGRATION, updated.type());
+        assertEquals("Paris", updated.place());
+
+        service.deleteEvent("A", created.id());
+        assertTrue(genealogy.person("A").events().stream().noneMatch(event -> event.id().equals(created.id())));
+    }
+
+    @Test
+    void occupationEventsCanBeCreatedUpdatedAndDeletedWithoutAPlace() {
+        PersonEvent created = service.createEvent("A", EventType.OCCUPATION, "1945", null, null, "Menuisier");
+
+        assertEquals("Menuisier", created.description());
+        assertEquals(1945, created.date().year());
+        assertEquals(null, created.place());
+
+        PersonEvent updated = service.updateEvent("A", created.id(), EventType.OCCUPATION, "1950", null, null, "Charpentier");
+        assertEquals("Charpentier", updated.description());
+
+        service.deleteEvent("A", created.id());
+        assertTrue(genealogy.person("A").events().stream().noneMatch(event -> event.id().equals(created.id())));
+    }
+
+    @Test
+    void locationEventKeepsGeocodingFailureReason() {
+        PersonEvent created = service.createEvent(
+                "A", EventType.RESIDENCE, "1945", "Unknown Village", null, "Aucun résultat trouvé.", null
+        );
+
+        assertEquals("Aucun résultat trouvé.", created.geoFailureReason());
+
+        PersonEvent updated = service.updateEvent(
+                "A", created.id(), EventType.RESIDENCE, "1945", "Unknown Village, France", null,
+                "Précisez la commune et le pays.", null
+        );
+        assertEquals("Précisez la commune et le pays.", updated.geoFailureReason());
+        assertEquals("Unknown Village, France", updated.place());
+    }
+
+    @Test
+    void birthPlaceCoordinatesAndFailureReasonAreUpdatedTogether() {
+        service.update("A", null, null, null, null, null, null,
+                "1920", "Lyon, France", new GeoPoint(45.764, 4.8357), null,
+                null, null, null, null);
+        assertEquals(new GeoPoint(45.764, 4.8357), genealogy.person("A").birthEvent().geo());
+
+        service.update("A", null, null, null, null, null, null,
+                "1920", "Lieu inconnu", null, "Aucun résultat trouvé.",
+                null, null, null, null);
+        assertEquals("Aucun résultat trouvé.", genealogy.person("A").birthEvent().geoFailureReason());
+        assertEquals(null, genealogy.person("A").birthEvent().geo());
+    }
+
+    @Test
+    void locationEventsRequireAPlaceAndValidCoordinates() {
+        assertThrows(IllegalArgumentException.class, () -> service.createEvent(
+                "A", EventType.RESIDENCE, "1945", " ", null, null
+        ));
+        assertThrows(IllegalArgumentException.class, () -> service.createEvent(
+                "A", EventType.MIGRATION, "1945", "Lyon", new GeoPoint(100, 4), null
+        ));
+        assertThrows(IllegalArgumentException.class, () -> service.createEvent(
+                "A", EventType.OCCUPATION, "1945", null, null, " "
+        ));
     }
 }

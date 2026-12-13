@@ -92,7 +92,7 @@ public class YamlFileAdapter implements FileFormatAdapter {
                         sex = Sex.U;
                     }
                 }
-                Person p = new Person(yp.id, yp.firstName, yp.lastName, sex, yp.biography, yp.occupation, null, null);
+                Person p = new Person(yp.id, yp.firstName, yp.otherFirstNames, yp.lastName, sex, yp.biography, yp.occupation, null, null, null);
                 if (yp.events != null) {
                     for (YamlEvent ye : yp.events) {
                         PersonEvent pe = toEvent(yp.id, ye);
@@ -155,6 +155,7 @@ public class YamlFileAdapter implements FileFormatAdapter {
             YamlPerson yp = new YamlPerson();
             yp.id = (p.id() != null && !p.id().isBlank()) ? p.id() : e.getKey();
             yp.firstName = p.firstName();
+            yp.otherFirstNames = blankToNull(p.otherFirstNames());
             yp.lastName = p.lastName();
             yp.sex = p.sex() == null ? "U" : p.sex().name();
             yp.biography = blankToNull(p.biography());
@@ -200,7 +201,7 @@ public class YamlFileAdapter implements FileFormatAdapter {
         String id = (ye.id == null || ye.id.isBlank())
             ? ownerId + "-" + type.name() + "-" + UUID.randomUUID().toString().substring(0, 6)
             : ye.id;
-        return new PersonEvent(id, type, ApproximateDate.of(ye.date), ye.place, ye.description);
+        return new PersonEvent(id, type, ApproximateDate.of(ye.date), ye.place, ye.description, ye.geo, ye.geoFailureReason);
     }
 
     private YamlEvent fromEvent(PersonEvent e) {
@@ -210,6 +211,8 @@ public class YamlFileAdapter implements FileFormatAdapter {
         ye.date = e.date() != null ? e.date().raw() : null;
         ye.place = e.place();
         ye.description = e.description();
+        ye.geo = e.geo();
+        ye.geoFailureReason = e.geoFailureReason();
         return ye;
     }
 
@@ -257,6 +260,7 @@ public class YamlFileAdapter implements FileFormatAdapter {
     public static class YamlPerson {
         public String id;
         public String firstName;
+        public String otherFirstNames;
         public String lastName;
         public String sex;
         public String biography;
@@ -282,6 +286,8 @@ public class YamlFileAdapter implements FileFormatAdapter {
         public String date;
         public String place;
         public String description;
+        public GeoPoint geo;
+        public String geoFailureReason;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

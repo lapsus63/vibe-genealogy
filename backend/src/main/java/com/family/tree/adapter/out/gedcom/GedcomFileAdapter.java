@@ -21,6 +21,8 @@ import java.util.UUID;
 @Component
 public class GedcomFileAdapter implements FileFormatAdapter {
 
+    private static final String OCCUPATION_EVENT_PREFIX = "[OCCUPATION] ";
+
     @Override
     public String format() {
         return "gedcom";
@@ -147,6 +149,10 @@ public class GedcomFileAdapter implements FileFormatAdapter {
         String date = ev.getDate() != null ? ev.getDate().getValue() : null;
         String place = ev.getPlace() != null ? ev.getPlace().getPlaceName() : null;
         String desc = ev.getDescription() != null ? ev.getDescription().getValue() : null;
+        if (ev.getType() == IndividualEventType.EVENT && desc != null && desc.startsWith(OCCUPATION_EVENT_PREFIX)) {
+            type = EventType.OCCUPATION;
+            desc = desc.substring(OCCUPATION_EVENT_PREFIX.length());
+        }
         String eid = personId + "-" + type.name() + "-" + UUID.randomUUID().toString().substring(0, 6);
         return new PersonEvent(eid, type, ApproximateDate.of(date), place, desc);
     }
@@ -168,7 +174,9 @@ public class GedcomFileAdapter implements FileFormatAdapter {
             Individual indi = new Individual();
             indi.setXref("@" + p.id() + "@");
             PersonalName name = new PersonalName();
-            String given = nullToEmpty(p.firstName());
+            String given = String.join(" ", java.util.stream.Stream.of(p.firstName(), p.otherFirstNames())
+                .filter(value -> value != null && !value.isBlank())
+                .toList());
             String surname = nullToEmpty(p.lastName());
             name.setBasic(given + " /" + surname + "/");
             name.setGivenName(given);
@@ -198,7 +206,9 @@ public class GedcomFileAdapter implements FileFormatAdapter {
                     place.setPlaceName(e.place());
                     ie.setPlace(place);
                 }
-                if (e.description() != null) ie.setDescription(e.description());
+                if (e.description() != null) {
+                    ie.setDescription(e.type() == EventType.OCCUPATION ? OCCUPATION_EVENT_PREFIX + e.description() : e.description());
+                }
                 indi.getEvents(true).add(ie);
             }
             ged.getIndividuals().put(indi.getXref(), indi);
@@ -311,6 +321,7 @@ public class GedcomFileAdapter implements FileFormatAdapter {
         return switch (t) {
             case BIRTH -> IndividualEventType.BIRTH;
             case DEATH -> IndividualEventType.DEATH;
+            case OCCUPATION -> IndividualEventType.EVENT;
             case BAPTISM -> IndividualEventType.BAPTISM;
             case BURIAL -> IndividualEventType.BURIAL;
             case CUSTOM -> IndividualEventType.EVENT;

@@ -6,5 +6,15 @@ public record PersonEvent(
     EventType type,
     ApproximateDate date,
     String place,
-    String description
-) {}
+    String description,
+    GeoPoint geo,
+    String geoFailureReason
+) {
+    public PersonEvent(String id, EventType type, ApproximateDate date, String place, String description) {
+        this(id, type, date, place, description, null, null);
+    }
+
+    public PersonEvent(String id, EventType type, ApproximateDate date, String place, String description, GeoPoint geo) {
+        this(id, type, date, place, description, geo, null);
+    }
+}

@@ -31,7 +31,7 @@ public class Genealogy {
             String key = e.getKey();
             if (p.id() == null || p.id().isBlank() || !p.id().equals(key)) {
                 Person fixed = new Person(
-                    key, p.firstName(), p.lastName(), p.sex(),
+                    key, p.firstName(), p.otherFirstNames(), p.lastName(), p.sex(),
                     p.biography(), p.occupation(), p.events(), p.media(), p.citations()
                 );
                 this.persons.put(key, fixed);

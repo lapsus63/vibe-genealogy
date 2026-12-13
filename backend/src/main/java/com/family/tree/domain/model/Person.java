@@ -15,6 +15,7 @@ import java.util.List;
 public class Person {
     private final String id;
     private String firstName;
+    private String otherFirstNames;
     private String lastName;
     private Sex sex;
     private String biography;
@@ -27,6 +28,7 @@ public class Person {
     public Person(
             @JsonProperty("id") String id,
             @JsonProperty("firstName") String firstName,
+            @JsonProperty("otherFirstNames") String otherFirstNames,
             @JsonProperty("lastName") String lastName,
             @JsonProperty("sex") Sex sex,
             @JsonProperty("biography") String biography,
@@ -36,6 +38,7 @@ public class Person {
             @JsonProperty("citations") List<Citation> citations) {
         this.id = id;
         this.firstName = firstName;
+        this.otherFirstNames = otherFirstNames;
         this.lastName = lastName;
         this.sex = sex == null ? Sex.U : sex;
         this.biography = biography;
@@ -43,6 +46,19 @@ public class Person {
         this.events = events == null ? new ArrayList<>() : new ArrayList<>(events);
         this.media = media == null ? new ArrayList<>() : new ArrayList<>(media);
         this.citations = citations == null ? new ArrayList<>() : new ArrayList<>(citations);
+    }
+
+    public Person(
+            String id,
+            String firstName,
+            String lastName,
+            Sex sex,
+            String biography,
+            String occupation,
+            List<PersonEvent> events,
+            List<MediaAsset> media,
+            List<Citation> citations) {
+        this(id, firstName, null, lastName, sex, biography, occupation, events, media, citations);
     }
 
     public Person(
@@ -63,6 +79,7 @@ public class Person {
 
     public String id() { return id; }
     public String firstName() { return firstName; }
+    public String otherFirstNames() { return otherFirstNames; }
     public String lastName() { return lastName; }
     public Sex sex() { return sex; }
     public String biography() { return biography; }
@@ -75,6 +92,7 @@ public class Person {
     public String getId() { return id; }
 
     public void setFirstName(String v) { this.firstName = v; }
+    public void setOtherFirstNames(String v) { this.otherFirstNames = v; }
     public void setLastName(String v) { this.lastName = v; }
     public void setSex(Sex v) { this.sex = v; }
     public void setBiography(String v) { this.biography = v; }
@@ -89,6 +107,7 @@ public class Person {
 
     // JavaBean accessors for Jackson serialization
     public String getFirstName() { return firstName; }
+    public String getOtherFirstNames() { return otherFirstNames; }
     public String getLastName() { return lastName; }
     public Sex getSex() { return sex; }
     public String getBiography() { return biography; }

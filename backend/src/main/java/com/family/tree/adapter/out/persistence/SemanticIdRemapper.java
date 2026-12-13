@@ -50,14 +50,14 @@ public final class SemanticIdRemapper {
         for (Person p : source.allPersons()) {
             String neu = remap.get(p.id());
             Person np = new Person(
-                neu, p.firstName(), p.lastName(), p.sex(),
-                p.biography(), p.occupation(), null, null
+                neu, p.firstName(), p.otherFirstNames(), p.lastName(), p.sex(),
+                p.biography(), p.occupation(), null, null, null
             );
             for (PersonEvent e : p.events()) {
                 String eid = e.id() != null && e.id().startsWith(p.id())
                     ? neu + e.id().substring(p.id().length())
                     : e.id();
-                np.events().add(new PersonEvent(eid, e.type(), e.date(), e.place(), e.description()));
+                np.events().add(new PersonEvent(eid, e.type(), e.date(), e.place(), e.description(), e.geo(), e.geoFailureReason()));
             }
             np.media().addAll(p.media());
             target.addPerson(np);
@@ -74,7 +74,7 @@ public final class SemanticIdRemapper {
                 String eid = e.id() != null && e.id().startsWith(u.id())
                     ? neu + e.id().substring(u.id().length())
                     : e.id();
-                nu.events().add(new PersonEvent(eid, e.type(), e.date(), e.place(), e.description()));
+                nu.events().add(new PersonEvent(eid, e.type(), e.date(), e.place(), e.description(), e.geo(), e.geoFailureReason()));
             }
             target.addUnion(nu);
         }

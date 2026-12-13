@@ -49,6 +49,29 @@ class YamlPersistenceTest {
     }
 
     @Test
+    void locationEventCoordinatesSurviveYamlRoundTrip() throws Exception {
+        YamlFileAdapter adapter = new YamlFileAdapter();
+        Genealogy original = new Genealogy();
+        Person person = new Person("A", "Jean", "Dupont", Sex.M);
+        person.setOtherFirstNames("Marie Anne");
+        person.events().add(new PersonEvent(
+            "A-MIGRATION", EventType.MIGRATION, ApproximateDate.of("1950"), "Paris", "Installation", new GeoPoint(48.8566, 2.3522)
+        ));
+        person.events().add(new PersonEvent(
+            "A-RESIDENCE", EventType.RESIDENCE, ApproximateDate.of("1955"), "Lieu inconnu", null, null, "Aucun résultat trouvé."
+        ));
+        original.addPerson(person);
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        adapter.export(original, output);
+        Genealogy restored = adapter.loadFresh(new ByteArrayInputStream(output.toByteArray()));
+
+        assertEquals(new GeoPoint(48.8566, 2.3522), restored.person("A").events().get(0).geo());
+        assertEquals("Aucun résultat trouvé.", restored.person("A").events().get(1).geoFailureReason());
+        assertEquals("Marie Anne", restored.person("A").otherFirstNames());
+    }
+
+    @Test
     void remapperConvertsGedcomStyleIds() {
         Genealogy g = new Genealogy();
         Person a = new Person("I1", "Jean", "Dupont", Sex.M);

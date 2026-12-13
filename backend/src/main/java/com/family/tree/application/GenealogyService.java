@@ -101,34 +101,136 @@ public class GenealogyService implements TreeQuery, PersonEditing, RelationEditi
     }
 
     @Override
-    public Person update(String id, String firstName, String lastName, Sex sex, String biography, String occupation, String birth, String birthPlace, String death, String deathPlace) {
+    public Person update(String id, String firstName, String otherFirstNames, String lastName, Sex sex, String biography, String occupation, String birth, String birthPlace, String death, String deathPlace) {
+        return update(id, firstName, otherFirstNames, lastName, sex, biography, occupation,
+            birth, birthPlace, null, null, death, deathPlace, null, null);
+    }
+
+    @Override
+    public Person update(String id, String firstName, String otherFirstNames, String lastName, Sex sex, String biography, String occupation,
+                         String birth, String birthPlace, GeoPoint birthGeo, String birthGeoFailureReason,
+                         String death, String deathPlace, GeoPoint deathGeo, String deathGeoFailureReason) {
         Genealogy genealogy = g();
         Person p = genealogy.person(id);
         if (p == null) throw new IllegalArgumentException("Personne introuvable : " + id);
         if (firstName != null) p.setFirstName(firstName);
+        if (otherFirstNames != null) p.setOtherFirstNames(otherFirstNames);
         if (lastName != null) p.setLastName(lastName);
         if (sex != null) p.setSex(sex);
         if (biography != null) p.setBiography(biography);
         if (occupation != null) p.setOccupation(occupation);
 
-        updateOrAddEvent(p, EventType.BIRTH, birth, birthPlace);
-        updateOrAddEvent(p, EventType.DEATH, death, deathPlace);
+        updateOrAddEvent(p, EventType.BIRTH, birth, birthPlace, birthGeo, birthGeoFailureReason);
+        updateOrAddEvent(p, EventType.DEATH, death, deathPlace, deathGeo, deathGeoFailureReason);
 
         touch(genealogy);
         return p;
     }
 
-    private void updateOrAddEvent(Person p, EventType type, String dateStr, String placeStr) {
+    @Override
+    public PersonEvent createEvent(String personId, EventType type, String date, String place, GeoPoint geo, String description) {
+        return createEvent(personId, type, date, place, geo, null, description);
+    }
+
+    @Override
+    public PersonEvent createEvent(String personId, EventType type, String date, String place, GeoPoint geo, String geoFailureReason, String description) {
+        Genealogy genealogy = g();
+        Person person = requirePerson(genealogy, personId);
+        validateEditableEvent(type, place, geo, description);
+        PersonEvent event = new PersonEvent(
+            "event-" + UUID.randomUUID(), type, ApproximateDate.of(date), blankToNull(place), blankToNull(description), geo,
+            geo == null ? blankToNull(geoFailureReason) : null
+        );
+        person.events().add(event);
+        touch(genealogy);
+        return event;
+    }
+
+    @Override
+    public PersonEvent updateEvent(String personId, String eventId, EventType type, String date, String place, GeoPoint geo, String description) {
+        return updateEvent(personId, eventId, type, date, place, geo, null, description);
+    }
+
+    @Override
+    public PersonEvent updateEvent(String personId, String eventId, EventType type, String date, String place, GeoPoint geo, String geoFailureReason, String description) {
+        Genealogy genealogy = g();
+        Person person = requirePerson(genealogy, personId);
+        validateEditableEvent(type, place, geo, description);
+        int index = -1;
+        for (int i = 0; i < person.events().size(); i++) {
+            PersonEvent event = person.events().get(i);
+            if (event.id().equals(eventId)) {
+                if (!isEditableEvent(event.type())) throw new IllegalArgumentException("Seuls les lieux de vie, migrations et professions sont modifiables ici");
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) throw new IllegalArgumentException("Événement introuvable : " + eventId);
+        PersonEvent updated = new PersonEvent(
+            eventId, type, ApproximateDate.of(date), blankToNull(place), blankToNull(description), geo,
+            geo == null ? blankToNull(geoFailureReason) : null
+        );
+        person.events().set(index, updated);
+        touch(genealogy);
+        return updated;
+    }
+
+    @Override
+    public void deleteEvent(String personId, String eventId) {
+        Genealogy genealogy = g();
+        Person person = requirePerson(genealogy, personId);
+        PersonEvent event = person.events().stream().filter(candidate -> candidate.id().equals(eventId)).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Événement introuvable : " + eventId));
+        if (!isEditableEvent(event.type())) throw new IllegalArgumentException("Seuls les lieux de vie, migrations et professions sont supprimables ici");
+        person.events().remove(event);
+        touch(genealogy);
+    }
+
+    private Person requirePerson(Genealogy genealogy, String personId) {
+        Person person = genealogy.person(personId);
+        if (person == null) throw new IllegalArgumentException("Personne introuvable : " + personId);
+        return person;
+    }
+
+    private void validateEditableEvent(EventType type, String place, GeoPoint geo, String description) {
+        if (!isEditableEvent(type)) throw new IllegalArgumentException("Le type doit être RESIDENCE, MIGRATION ou OCCUPATION");
+        if (isLocationEvent(type) && (place == null || place.isBlank())) throw new IllegalArgumentException("Le lieu est obligatoire");
+        if (type == EventType.OCCUPATION && (description == null || description.isBlank())) throw new IllegalArgumentException("La profession est obligatoire");
+        if (geo != null && (!Double.isFinite(geo.lat()) || geo.lat() < -90 || geo.lat() > 90
+            || !Double.isFinite(geo.lng()) || geo.lng() < -180 || geo.lng() > 180)) {
+            throw new IllegalArgumentException("Coordonnées géographiques invalides");
+        }
+    }
+
+    private boolean isEditableEvent(EventType type) {
+        return isLocationEvent(type) || type == EventType.OCCUPATION;
+    }
+
+    private boolean isLocationEvent(EventType type) {
+        return type == EventType.RESIDENCE || type == EventType.MIGRATION;
+    }
+
+    private void updateOrAddEvent(Person p, EventType type, String dateStr, String placeStr, GeoPoint geo, String geoFailureReason) {
         if (dateStr == null && placeStr == null) return;
         PersonEvent existing = p.events().stream().filter(e -> e.type() == type).findFirst().orElse(null);
         ApproximateDate date = ApproximateDate.of(dateStr);
         if (existing != null) {
             p.events().remove(existing);
             if ((dateStr != null && !dateStr.isBlank()) || (placeStr != null && !placeStr.isBlank())) {
-                p.events().add(new PersonEvent(existing.id(), type, date, placeStr != null ? placeStr : existing.place(), existing.description()));
+                String place = placeStr != null ? placeStr : existing.place();
+                boolean placeUnchanged = java.util.Objects.equals(place, existing.place());
+                GeoPoint resolvedGeo = geo;
+                String resolvedFailureReason = geoFailureReason;
+                if (resolvedGeo == null && blankToNull(resolvedFailureReason) == null && placeUnchanged) {
+                    resolvedGeo = existing.geo();
+                    resolvedFailureReason = existing.geoFailureReason();
+                }
+                p.events().add(new PersonEvent(existing.id(), type, date, place, existing.description(), resolvedGeo,
+                    resolvedGeo == null ? blankToNull(resolvedFailureReason) : null));
             }
         } else if ((dateStr != null && !dateStr.isBlank()) || (placeStr != null && !placeStr.isBlank())) {
-            p.events().add(new PersonEvent(java.util.UUID.randomUUID().toString(), type, date, placeStr, null));
+            p.events().add(new PersonEvent(java.util.UUID.randomUUID().toString(), type, date, placeStr, null, geo,
+                geo == null ? blankToNull(geoFailureReason) : null));
         }
     }
 

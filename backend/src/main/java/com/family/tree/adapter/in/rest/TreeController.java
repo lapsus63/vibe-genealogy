@@ -94,11 +94,51 @@ public class TreeController {
     @PatchMapping("/persons/{id}")
     public PersonDetailDto update(@PathVariable String id, @RequestBody UpdatePersonRequest req) throws Exception {
         Person p = personEditing.update(
-            id, req.firstName(), req.lastName(), req.sex(),
+            id, req.firstName(), req.otherFirstNames(), req.lastName(), req.sex(),
             req.biography(), req.occupation(),
-            req.birth(), req.birthPlace(), req.death(), req.deathPlace()
+            req.birth(), req.birthPlace(), toGeoPoint(req.birthGeo()), req.birthGeoFailureReason(),
+            req.death(), req.deathPlace(), toGeoPoint(req.deathGeo()), req.deathGeoFailureReason()
         );
         return PersonDetailDto.from(p, treeQuery.fullTree(), media.list(id));
+    }
+
+    @PostMapping("/persons/{id}/events")
+    public EventDto createEvent(@PathVariable String id, @RequestBody EventRequest req) {
+        try {
+            return EventDto.from(personEditing.createEvent(
+                id, req.type(), req.date(), req.place(), toGeoPoint(req.geo()), req.geoFailureReason(), req.description()
+            ));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
+    }
+
+    @PutMapping("/persons/{id}/events/{eventId}")
+    public EventDto updateEvent(@PathVariable String id, @PathVariable String eventId, @RequestBody EventRequest req) {
+        try {
+            return EventDto.from(personEditing.updateEvent(
+                id, eventId, req.type(), req.date(), req.place(), toGeoPoint(req.geo()), req.geoFailureReason(), req.description()
+            ));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
+    }
+
+    @DeleteMapping("/persons/{id}/events/{eventId}")
+    public void deleteEvent(@PathVariable String id, @PathVariable String eventId) {
+        try {
+            personEditing.deleteEvent(id, eventId);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
+    }
+
+    private static GeoPoint toGeoPoint(GeoPointDto geo) {
+        if (geo == null) return null;
+        if (geo.lat() == null || geo.lng() == null) {
+            throw new IllegalArgumentException("Les deux coordonnées sont obligatoires");
+        }
+        return new GeoPoint(geo.lat(), geo.lng());
     }
 
     @DeleteMapping("/persons/{id}")
@@ -166,6 +206,15 @@ public class TreeController {
     public MediaAsset uploadMedia(@PathVariable String id, @RequestParam("file") MultipartFile file) throws Exception {
         var kind = detectKind(file.getContentType());
         return media.store(id, file.getOriginalFilename(), kind, file.getInputStream());
+    }
+
+    @PutMapping("/persons/{personId}/profile-photo/{mediaId}")
+    public void setProfilePhoto(@PathVariable String personId, @PathVariable String mediaId) throws Exception {
+        try {
+            media.setProfilePhoto(personId, mediaId);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
     }
 
     @DeleteMapping("/media/{personId}/{mediaId}")
@@ -256,9 +305,12 @@ public class TreeController {
         Person p, String needle, String placeNeedle, Integer yearFrom, Integer yearTo
     ) {
         if (!needle.isEmpty()) {
-            String hay = (p.firstName() + " " + p.lastName() + " "
+            String hay = (p.firstName() + " " + Optional.ofNullable(p.otherFirstNames()).orElse("") + " " + p.lastName() + " "
                 + Optional.ofNullable(p.biography()).orElse("") + " "
-                + Optional.ofNullable(p.occupation()).orElse("")).toLowerCase();
+                + Optional.ofNullable(p.occupation()).orElse("") + " "
+                + p.events().stream()
+                    .map(event -> Optional.ofNullable(event.place()).orElse("") + " " + Optional.ofNullable(event.description()).orElse(""))
+                    .collect(Collectors.joining(" "))).toLowerCase();
             if (!hay.contains(needle)) return false;
         }
         if (!placeNeedle.isEmpty()) {
@@ -297,12 +349,14 @@ public class TreeController {
     public record CreatePersonRequest(String firstName, String lastName, Sex sex, String relationType, String relatedPersonId) {}
     public record DeletePersonsRequest(List<String> ids) {}
     public record UpdatePersonRequest(
-        String firstName, String lastName, Sex sex, String biography, String occupation,
-        String birth, String birthPlace, String death, String deathPlace
+        String firstName, String otherFirstNames, String lastName, Sex sex, String biography, String occupation,
+        String birth, String birthPlace, GeoPointDto birthGeo, String birthGeoFailureReason,
+        String death, String deathPlace, GeoPointDto deathGeo, String deathGeoFailureReason
     ) {}
+    public record EventRequest(EventType type, String date, String place, GeoPointDto geo, String geoFailureReason, String description) {}
     public record CreateUnionRequest(String spouseA, String spouseB) {}
 
-    public record GeoPointDto(double lat, double lng) {}
+    public record GeoPointDto(Double lat, Double lng) {}
 
     public record EventDto(
         String id,
@@ -310,6 +364,7 @@ public class TreeController {
         String date,
         String place,
         GeoPointDto geo,
+        String geoFailureReason,
         String description,
         List<String> citationIds
     ) {
@@ -319,7 +374,8 @@ public class TreeController {
                 e.type().name(),
                 e.date() != null ? e.date().raw() : null,
                 e.place(),
-                null,
+                e.geo() != null ? new GeoPointDto(e.geo().lat(), e.geo().lng()) : null,
+                e.geoFailureReason(),
                 e.description(),
                 null
             );
@@ -351,7 +407,7 @@ public class TreeController {
     }
 
     public record NodeDto(
-        String id, String firstName, String lastName, String sex,
+        String id, String firstName, String otherFirstNames, String lastName, String sex,
         String birth, String death, String photoUrl
     ) {
         static NodeDto from(Person p, MediaRepository mediaRepo) {
@@ -368,7 +424,7 @@ public class TreeController {
                 } catch (Exception ignored) {}
             }
             return new NodeDto(
-                p.id(), p.firstName(), p.lastName(), p.sex().name(),
+                p.id(), p.firstName(), p.otherFirstNames(), p.lastName(), p.sex().name(),
                 b != null && b.date() != null ? b.date().raw() : null,
                 d != null && d.date() != null ? d.date().raw() : null,
                 photo
@@ -402,9 +458,9 @@ public class TreeController {
     }
 
     public record PersonDetailDto(
-        String id, String firstName, String lastName, String sex,
-        String birth, String birthPlace, GeoPointDto birthGeo,
-        String death, String deathPlace, GeoPointDto deathGeo,
+        String id, String firstName, String otherFirstNames, String lastName, String sex,
+        String birth, String birthPlace, GeoPointDto birthGeo, String birthGeoFailureReason,
+        String death, String deathPlace, GeoPointDto deathGeo, String deathGeoFailureReason,
         String occupation, String biography, String photoUrl,
         List<EventDto> events, List<MediaAsset> media,
         List<CitationDto> citations, List<SourceDto> sources,
@@ -419,13 +475,15 @@ public class TreeController {
                 .findFirst()
                 .orElse(null);
             return new PersonDetailDto(
-                p.id(), p.firstName(), p.lastName(), p.sex().name(),
+                p.id(), p.firstName(), p.otherFirstNames(), p.lastName(), p.sex().name(),
                 b != null && b.date() != null ? b.date().raw() : null,
                 b != null ? b.place() : null,
-                null,
+                b != null && b.geo() != null ? new GeoPointDto(b.geo().lat(), b.geo().lng()) : null,
+                b != null ? b.geoFailureReason() : null,
                 d != null && d.date() != null ? d.date().raw() : null,
                 d != null ? d.place() : null,
-                null,
+                d != null && d.geo() != null ? new GeoPointDto(d.geo().lat(), d.geo().lng()) : null,
+                d != null ? d.geoFailureReason() : null,
                 p.occupation(), p.biography(), photoUrl,
                 p.events().stream().map(EventDto::from).toList(),
                 media,
