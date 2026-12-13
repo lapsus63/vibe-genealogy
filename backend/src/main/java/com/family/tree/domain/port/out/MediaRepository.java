@@ -12,6 +12,8 @@ public interface MediaRepository {
     MediaAsset store(String personId, String originalFilename, MediaAsset.Kind kind, InputStream content)
         throws Exception;
 
+    void setProfilePhoto(String personId, String mediaId) throws Exception;
+
     void delete(String personId, String mediaId) throws Exception;
 
     InputStream open(String personId, String mediaId) throws Exception;

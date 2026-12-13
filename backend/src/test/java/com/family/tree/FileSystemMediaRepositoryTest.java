@@ -2,6 +2,7 @@ package com.family.tree;
 
 import com.family.tree.adapter.out.media.FileSystemMediaRepository;
 import com.family.tree.application.TreeContext;
+import com.family.tree.domain.model.MediaAsset;
 import com.family.tree.domain.port.out.TreeRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -72,5 +74,36 @@ class FileSystemMediaRepositoryTest {
         TreeContext.set("system/demo", "system");
 
         assertThrows(NoSuchFileException.class, () -> repo.open("sylvie-culture-1948", "missing"));
+    }
+
+    @Test
+    void selectedProfilePhotoIsReturnedFirstAndPersistsAcrossRepositoryInstances() throws Exception {
+        Path treesRoot = tempDir.resolve("trees");
+        Path mediaDir = treesRoot.resolve("system").resolve("demo").resolve("media").resolve("person-1");
+        Files.createDirectories(mediaDir);
+        Files.writeString(mediaDir.resolve("a.jpg"), "first photo");
+        Files.writeString(mediaDir.resolve("z.png"), "selected photo");
+
+        FileSystemMediaRepository repo = new FileSystemMediaRepository(stubTreeRepo(treesRoot));
+        TreeContext.set("system/demo", "system");
+        repo.setProfilePhoto("person-1", "z");
+
+        List<MediaAsset> media = new FileSystemMediaRepository(stubTreeRepo(treesRoot)).list("person-1");
+        assertEquals("z", media.get(0).id());
+        assertEquals(2, media.size());
+    }
+
+    @Test
+    void profilePhotoMustBeAnExistingImage() throws Exception {
+        Path treesRoot = tempDir.resolve("trees");
+        Path mediaDir = treesRoot.resolve("system").resolve("demo").resolve("media").resolve("person-1");
+        Files.createDirectories(mediaDir);
+        Files.writeString(mediaDir.resolve("recording.mp3"), "audio");
+
+        FileSystemMediaRepository repo = new FileSystemMediaRepository(stubTreeRepo(treesRoot));
+        TreeContext.set("system/demo", "system");
+
+        assertThrows(IllegalArgumentException.class, () -> repo.setProfilePhoto("person-1", "recording"));
+        assertThrows(IllegalArgumentException.class, () -> repo.setProfilePhoto("person-1", "missing"));
     }
 }
