@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import type { KeycloakInitOptions } from "keycloak-js";
 import getKeycloak from "../keycloak.client";
 
 const STORAGE_KEY = "vibe-genealogy-auth";
@@ -27,12 +28,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Initialize Keycloak first and treat Keycloak as the source of truth.
     // Do NOT trust localStorage token until Keycloak confirms authentication.
     const kc = getKeycloak();
-    
+
     // Use current window location origin + pathname for redirect
     // This handles both dev (localhost:5173) and prod contexts
     const currentUrl = window.location.origin + window.location.pathname;
-    
-    const initOptions: any = {
+
+    const initOptions: KeycloakInitOptions = {
       onLoad: "check-sso",
       pkceMethod: "S256",
       // Disable silent check SSO in development to avoid CORS/CSP issues
@@ -73,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setSession(null);
         }
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         console.warn("Keycloak init failed", err);
         // on failure, clear session
         localStorage.removeItem(STORAGE_KEY);
@@ -126,11 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  return (
-    <AuthContext.Provider value={{ ready, session, isLoggingOut, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ ready, session, isLoggingOut, login, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

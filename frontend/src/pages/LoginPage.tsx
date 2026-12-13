@@ -20,9 +20,7 @@ export default function LoginPage() {
           <TreePine className="h-6 w-6 text-primary" />
           <h1 className="text-lg font-semibold">Arbre généalogique</h1>
         </div>
-        <p className="text-sm text-muted-foreground text-center">
-          {ready ? "Redirection vers Keycloak…" : "Initialisation de l'authentification…"}
-        </p>
+        <p className="text-sm text-muted-foreground text-center">{ready ? "Redirection vers Keycloak…" : "Initialisation de l'authentification…"}</p>
       </Card>
     </div>
   );

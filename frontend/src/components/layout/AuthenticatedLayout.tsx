@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { Outlet, Link, useNavigate, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/genealogy/auth-context";
@@ -7,6 +7,32 @@ import { Button } from "@/components/ui/button";
 import { TreePine, Search, Upload, LogOut, RotateCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+
+class PageErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Erreur d'affichage de la page", error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div role="alert" className="grid min-h-[50vh] place-content-center gap-3 p-6 text-center">
+          <p className="text-sm text-destructive">Une erreur a empêché l’affichage de cette page.</p>
+          <button type="button" className="mx-auto rounded-md border px-3 py-2 text-sm hover:bg-muted" onClick={() => window.location.reload()}>
+            Recharger la page
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function AuthenticatedLayout() {
   const { ready, session, logout } = useAuth();
@@ -164,7 +190,9 @@ export default function AuthenticatedLayout() {
       </nav>
 
       <main className="flex-1 min-h-0">
-        <Outlet />
+        <PageErrorBoundary key={pathname}>
+          <Outlet />
+        </PageErrorBoundary>
       </main>
     </div>
   );
